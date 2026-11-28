@@ -32,13 +32,15 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 
 ### Generar el instalador
 
-Instala [Inno Setup 6](https://jrsoftware.org/isdl.php) y descarga el instalador de [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/#download-section). Desde la raíz ejecuta:
+Instala [Inno Setup](https://jrsoftware.org/isdl.php) y descarga el instalador de [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/#download-section). Desde la raíz ejecuta:
 
 ```powershell
 pwsh -File installer/build.ps1 -WebViewInstaller "C:\Descargas\MicrosoftEdgeWebview2Setup.exe"
 ```
 
 El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+
+Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Si omites `-WebViewInstaller`, la PC destino debe tener WebView2 Evergreen instalado antes de ejecutar Setup. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 
 ### Cambiar la apariencia
 
