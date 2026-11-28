@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOVI Market | Inventario</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+</head>
+<body class="general-page inventory-page">
+  <header class="topbar" id="app-header"></header>
+  <div class="layout">
+    <aside id="app-sidebar"></aside>
+    <main>
+      <div class="breadcrumb">INICIO&nbsp; / &nbsp;INVENTARIO</div>
+      <div class="heading"><div><h1>Inventario</h1><div class="muted">Controla las existencias y consulta cada entrada y ajuste.</div></div><button class="primary" id="newMovement">＋ Registrar movimiento</button></div>
+      <section class="cards"><div class="card"><div class="card-label">Productos activos</div><div class="card-value" id="productCount">—</div></div><div class="card"><div class="card-label">Productos por reponer</div><div class="card-value" id="lowCount">—</div></div><div class="card"><div class="card-label">Unidades en inventario</div><div class="card-value" id="unitCount">—</div></div></section>
+      <section class="panel"><div class="panel-heading"><div><h2>Existencias actuales</h2><div class="muted">Selecciona un producto para registrar una entrada o salida.</div></div></div><div class="toolbar"><div class="search"><input id="productSearch" type="search" placeholder="Buscar producto por nombre o código"></div><span class="pill" id="productPill">Cargando…</span></div><div class="table-wrap"><table><thead><tr><th>PRODUCTO</th><th>STOCK ACTUAL</th><th>STOCK MÍNIMO</th><th>ESTADO</th><th>ACCIÓN</th></tr></thead><tbody id="stockRows"></tbody></table></div></section>
+      <section class="panel"><div class="panel-heading"><div><h2>Historial de movimientos</h2><div class="muted">Últimos movimientos registrados en esta computadora.</div></div></div><div class="table-wrap"><table><thead><tr><th>FECHA Y HORA</th><th>PRODUCTO</th><th>MOVIMIENTO</th><th>MOTIVO</th></tr></thead><tbody id="movementRows"></tbody></table></div><div class="note">Los movimientos de stock inicial y los ajustes al editar productos también aparecen aquí.</div></section>
+    </main>
+  </div>
+  <div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Registrar movimiento</h2><div class="muted">El stock no puede quedar por debajo de cero.</div><form id="movementForm"><div class="form-grid"><div class="field full"><label for="productSelect">Producto *</label><select class="control" id="productSelect" required></select></div><div class="field"><label for="direction">Tipo *</label><select class="control" id="direction"><option value="1">Entrada de stock</option><option value="-1">Salida / corrección</option></select></div><div class="field"><label for="quantity">Cantidad *</label><input id="quantity" type="number" min="1" step="1" required></div><div class="field full"><label for="reason">Motivo *</label><input id="reason" maxlength="240" required placeholder="Ej. Compra al proveedor, producto dañado"></div></div><div class="message" id="formMessage"></div><div class="modal-actions"><button class="secondary" type="button" id="cancelButton">Cancelar</button><button class="primary" type="submit" id="saveButton">Guardar movimiento</button></div></form></section></div>
+  <script src="/js/app-shell.js"></script>
+  <script>
+    let products = [];
+    const moneyDate = value => new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+    const escapeHtml = marketFormat.escapeHtml;
+    async function loadInventory() {
+      const [productResponse, movementResponse] = await Promise.all([fetch('/api/products'), fetch('/api/inventory/movements')]);
+      if (!productResponse.ok || !movementResponse.ok) throw new Error('No se pudo cargar el inventario.');
+      products = await productResponse.json();
+      const movements = await movementResponse.json();
+      renderProducts();
+      renderMovements(movements);
+    }
+    function renderProducts() {
+      const query = document.querySelector('#productSearch').value.trim().toLowerCase();
+      const visible = products.filter(p => p.name.toLowerCase().includes(query) || (p.code || '').toLowerCase().includes(query));
+      document.querySelector('#productCount').textContent = products.length;
+      document.querySelector('#lowCount').textContent = products.filter(p => p.stock <= p.minimumStock).length;
+      document.querySelector('#unitCount').textContent = products.reduce((sum, p) => sum + p.stock, 0);
+      document.querySelector('#productPill').textContent = `${visible.length} producto${visible.length === 1 ? '' : 's'}`;
+      document.querySelector('#stockRows').innerHTML = visible.length ? visible.map(p => `<tr><td><div class="product-name">${escapeHtml(p.name)}</div><div class="sub">${p.code ? `Código ${escapeHtml(p.code)}` : 'Sin código registrado'}</div></td><td class="${p.stock <= p.minimumStock ? 'stock-low' : ''}">${p.stock}</td><td>${p.minimumStock}</td><td>${p.stock <= p.minimumStock ? '<span class="badge">Por reponer</span>' : '<span class="badge good">Disponible</span>'}</td><td><button class="small" data-adjust="${p.id}">Ajustar stock</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">No hay productos que coincidan con la búsqueda.</td></tr>';
+      document.querySelector('#productSelect').innerHTML = products.map(p => `<option value="${p.id}">${escapeHtml(p.name)} · stock ${p.stock}</option>`).join('');
+    }
+    function renderMovements(movements) {
+      document.querySelector('#movementRows').innerHTML = movements.length ? movements.map(m => `<tr><td>${moneyDate(m.createdAtUtc)}</td><td><div class="product-name">${escapeHtml(m.productName)}</div></td><td class="${m.quantityChange > 0 ? 'mov-positive' : 'mov-negative'}">${m.quantityChange > 0 ? '+' : ''}${m.quantityChange} unidades</td><td>${escapeHtml(m.reason)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">Aún no hay movimientos de inventario.</td></tr>';
+    }
+    const backdrop = document.querySelector('#modalBackdrop');
+    function openModal(productId = null) { document.querySelector('#movementForm').reset(); document.querySelector('#formMessage').textContent = ''; if (productId) document.querySelector('#productSelect').value = productId; backdrop.classList.add('open'); }
+    document.querySelector('#newMovement').addEventListener('click', () => openModal());
+    document.querySelector('#cancelButton').addEventListener('click', () => backdrop.classList.remove('open'));
+    backdrop.addEventListener('click', event => { if (event.target === backdrop) backdrop.classList.remove('open'); });
+    document.querySelector('#productSearch').addEventListener('input', renderProducts);
+    document.querySelector('#stockRows').addEventListener('click', event => { const id = event.target.dataset.adjust; if (id) openModal(id); });
+    document.querySelector('#movementForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const productId = Number(document.querySelector('#productSelect').value);
+      const quantity = Number(document.querySelector('#quantity').value);
+      const payload = { quantityChange: quantity * Number(document.querySelector('#direction').value), reason: document.querySelector('#reason').value.trim() };
+      const response = await fetch(`/api/inventory/products/${productId}/adjustments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) { const error = await response.json().catch(() => ({})); document.querySelector('#formMessage').textContent = error.message || 'No se pudo registrar el movimiento.'; return; }
+      backdrop.classList.remove('open'); await loadInventory();
+    });
+    loadInventory().catch(error => { document.querySelector('#stockRows').innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(error.message)} Actualiza la página o inicia la API desde Rider.</td></tr>`; });
+  </script>
+</body>
+</html>

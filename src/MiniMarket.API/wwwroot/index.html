@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOVI Market | Productos</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+</head>
+<body class="general-page products-page">
+  <header class="topbar" id="app-header"></header>
+  <div class="layout">
+    <aside id="app-sidebar"></aside>
+    <main>
+      <div class="breadcrumb">INICIO&nbsp; / &nbsp;CATÁLOGO</div>
+      <div class="heading"><div><h1>Productos</h1><div class="muted">Administra el catálogo, los precios y el stock de tu tienda.</div></div><button class="primary" id="addButton">＋&nbsp; Agregar producto</button></div>
+      <details class="panel" id="excelImport">
+        <summary>Importar productos desde Excel</summary>
+        <form id="importProducts" class="settings-actions">
+          <a class="button secondary" href="/api/products/import-template.xlsx" download>Descargar plantilla</a>
+          <input type="file" name="file" accept=".xlsx" required aria-label="Archivo Excel de productos">
+          <button class="primary" type="submit">Importar</button>
+        </form>
+        <p id="importStatus" role="status"></p>
+      </details>
+      <section class="cards"><div class="card"><div class="metric-icon green">▤</div><div><div class="card-label">Productos activos</div><div class="card-value" id="activeCount">0</div></div></div><div class="card"><div class="metric-icon amber">!</div><div><div class="card-label">Productos con stock bajo</div><div class="card-value" id="lowCount">0</div></div></div><div class="card"><div class="metric-icon blue">S/</div><div><div class="card-label">Valor del inventario al costo</div><div class="card-value" id="stockValue">S/ 0.00</div></div></div></section>
+      <section class="panel"><div class="panel-heading"><div><h2>Catálogo de productos</h2><div class="muted">Busca, revisa y actualiza tus productos.</div></div></div><div class="toolbar"><div class="search"><input id="search" type="search" placeholder="Buscar por nombre o código"></div><div class="count-pill" id="productCount">Cargando productos…</div></div>
+        <div class="table-wrap"><table><thead><tr><th>PRODUCTO</th><th>PRECIO</th><th>COSTO</th><th>STOCK</th><th>ESTADO</th><th>ACCIONES</th></tr></thead><tbody id="productsBody"></tbody></table></div>
+        <div class="footer-note">Los productos se guardan en la base local SQLite de esta computadora.</div>
+      </section>
+    </main>
+  </div>
+  <div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="formTitle"><h2 id="formTitle">Agregar producto</h2><div class="muted">Completa los datos del producto.</div>
+    <form id="productForm"><input type="hidden" id="productId"><div class="form-grid">
+      <div class="field full"><label for="name">Nombre *</label><input id="name" maxlength="160" required placeholder="Ej. Arroz extra 1 kg"></div>
+      <div class="field full"><label for="code">Código de barras o QR</label><input id="code" maxlength="80" placeholder="Escanea o escribe el código"></div>
+      <div class="field"><label for="salePrice">Precio de venta (S/) *</label><input id="salePrice" type="number" min="0" step="0.01" required></div>
+      <div class="field"><label for="purchaseCost">Costo de compra (S/) *</label><input id="purchaseCost" type="number" min="0" step="0.01" required></div>
+      <div class="field"><label for="stock">Stock actual *</label><input id="stock" type="number" min="0" step="1" required></div>
+      <div class="field"><label for="minimumStock">Avisar cuando llegue a *</label><input id="minimumStock" type="number" min="0" step="1" required value="5"></div>
+    </div><div class="message" id="formMessage"></div><div class="modal-actions"><button type="button" class="secondary" id="cancelButton">Cancelar</button><button class="primary" type="submit" id="saveButton">Guardar producto</button></div></form>
+  </section></div>
+  <script src="/js/app-shell.js"></script>
+  <script>
+    const body = document.querySelector('#productsBody');
+    const backdrop = document.querySelector('#modalBackdrop');
+    let products = [];
+    const money = marketFormat.money;
+
+    async function loadProducts() {
+      const response = await fetch('/api/products');
+      if (!response.ok) throw new Error('No se pudo cargar la lista de productos.');
+      products = await response.json();
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const query = document.querySelector('#search').value.trim().toLowerCase();
+      const visible = products.filter(p => p.name.toLowerCase().includes(query) || (p.code || '').toLowerCase().includes(query));
+      document.querySelector('#activeCount').textContent = products.length;
+      document.querySelector('#lowCount').textContent = products.filter(p => p.stock <= p.minimumStock).length;
+      document.querySelector('#stockValue').textContent = money(products.reduce((sum, p) => sum + p.purchaseCost * p.stock, 0));
+      document.querySelector('#productCount').textContent = `${visible.length} producto${visible.length === 1 ? '' : 's'}`;
+      body.innerHTML = visible.length ? visible.map(p => `<tr>
+        <td><div class="product-name">${escapeHtml(p.name)}</div><div class="code">${p.code ? `Código ${escapeHtml(p.code)}` : 'Sin código registrado'}</div></td>
+        <td>${money(p.salePrice)}</td><td>${money(p.purchaseCost)}</td>
+        <td class="${p.stock <= p.minimumStock ? 'low' : ''}">${p.stock}</td>
+        <td>${p.stock <= p.minimumStock ? '<span class="badge">Stock bajo</span>' : '<span class="available">Disponible</span>'}</td>
+        <td><div class="actions"><button class="small" data-edit="${p.id}">Editar</button><button class="small danger" data-disable="${p.id}">Desactivar</button></div></td>
+      </tr>`).join('') : '<tr><td colspan="6" class="empty">No hay productos para mostrar. Agrega el primero con el botón de arriba.</td></tr>';
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+    }
+
+    function openForm(product = null) {
+      document.querySelector('#productForm').reset();
+      document.querySelector('#productId').value = product?.id ?? '';
+      document.querySelector('#formTitle').textContent = product ? 'Editar producto' : 'Agregar producto';
+      document.querySelector('#saveButton').textContent = product ? 'Guardar cambios' : 'Guardar producto';
+      document.querySelector('#name').value = product?.name ?? '';
+      document.querySelector('#code').value = product?.code ?? '';
+      document.querySelector('#salePrice').value = product?.salePrice ?? '';
+      document.querySelector('#purchaseCost').value = product?.purchaseCost ?? '';
+      document.querySelector('#stock').value = product?.stock ?? 0;
+      document.querySelector('#minimumStock').value = product?.minimumStock ?? 5;
+      document.querySelector('#formMessage').textContent = '';
+      backdrop.classList.add('open');
+      document.querySelector('#name').focus();
+    }
+
+    document.querySelector('#addButton').addEventListener('click', () => openForm());
+    document.querySelector('#cancelButton').addEventListener('click', () => backdrop.classList.remove('open'));
+    backdrop.addEventListener('click', event => { if (event.target === backdrop) backdrop.classList.remove('open'); });
+    document.querySelector('#search').addEventListener('input', renderProducts);
+
+    body.addEventListener('click', async event => {
+      const editId = event.target.dataset.edit;
+      const disableId = event.target.dataset.disable;
+      if (editId) openForm(products.find(p => p.id === Number(editId)));
+      if (disableId && confirm('¿Desactivar este producto? Se conservará en el historial.')) {
+        const response = await fetch(`/api/products/${disableId}`, { method: 'DELETE' });
+        if (response.ok) await loadProducts();
+        else alert('No se pudo desactivar el producto.');
+      }
+    });
+
+    document.querySelector('#productForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const id = document.querySelector('#productId').value;
+      const payload = {
+        name: document.querySelector('#name').value,
+        code: document.querySelector('#code').value || null,
+        salePrice: Number(document.querySelector('#salePrice').value),
+        purchaseCost: Number(document.querySelector('#purchaseCost').value),
+        stock: Number(document.querySelector('#stock').value),
+        minimumStock: Number(document.querySelector('#minimumStock').value)
+      };
+      const response = await fetch(id ? `/api/products/${id}` : '/api/products', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        document.querySelector('#formMessage').textContent = error.message || 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.';
+        return;
+      }
+      backdrop.classList.remove('open');
+      await loadProducts();
+    });
+
+    loadProducts().catch(error => {
+      document.querySelector('#productCount').textContent = 'Error de conexión';
+      body.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(error.message)} Asegúrate de ejecutar MiniMarket.API desde Rider.</td></tr>`;
+    });
+  </script>
+<script src="/js/product-import.js"></script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+# MiniMarket
+
+Sistema de punto de venta para una tienda pequeña. Solución .NET 10 organizada en capas con arquitectura hexagonal.
+
+## Proyectos
+
+- `MiniMarket.Domain`: entidades y reglas del negocio.
+- `MiniMarket.Application`: contratos y casos de uso.
+- `MiniMarket.Infrastructure`: persistencia SQLite con Entity Framework Core.
+- `MiniMarket.API`: API REST y composición de dependencias.
+
+## Requisitos
+
+- .NET 10 SDK.
+- JetBrains Rider con soporte para .NET 10.
+
+## Abrir en Rider
+
+Abre `MiniMarket.sln` desde Rider. Restaura los paquetes NuGet y ejecuta `MiniMarket.API`.
+
+La base `minimarket.db` se crea en la carpeta de ejecución de la API al iniciar por primera vez.
+
+## YOVI Market en Windows
+
+En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre una ventana WinForms con la caja dentro de WebView2 y hospeda la API en el mismo proceso. Requiere Windows x64 y Microsoft Edge WebView2 Runtime. El modo navegador se puede seguir ejecutando con **MiniMarket.API**.
+
+- **F11** alterna pantalla completa. Al minimizar, puedes recuperar la ventana desde el icono de la bandeja o el acceso directo.
+- Para aplicar un cambio de almacenamiento, pulsa **Reiniciar MiniMarket** en Configuración o **Reiniciar** en el menú de la bandeja.
+- La base inicial, los respaldos por defecto y el perfil de WebView2 se guardan bajo `%LocalAppData%\MiniMarket`. Se mantiene la configuración de almacenamiento en `%AppData%\MiniMarket\settings.json`. Si ya elegiste una carpeta activa allí, la aplicación la reutiliza.
+- Si registraste datos en la base predeterminada de la versión web antes de configurar carpetas, genera un respaldo en esa versión y restáuralo desde Configuración en la aplicación de escritorio. La instalación nueva empieza con una base nueva por defecto.
+- Los errores se registran en `%LocalAppData%\MiniMarket\logs`. La API integrada usa el puerto local 17836.
+
+### Generar el instalador
+
+Instala [Inno Setup 6](https://jrsoftware.org/isdl.php) y descarga el instalador de [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/#download-section). Desde la raíz ejecuta:
+
+```powershell
+pwsh -File installer/build.ps1 -WebViewInstaller "C:\Descargas\MicrosoftEdgeWebview2Setup.exe"
+```
+
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+
+### Cambiar la apariencia
+
+En la barra superior, elige **Tema → Claro, Oscuro o Automático**. Automático sigue la preferencia de color del sistema. MiniMarket guarda el modo para la próxima vez que abras la aplicación. La interfaz usa blanco, negro y azul noche. El emblema YOVI Market conserva sus colores.
+
+Para comprobarlo, cambia a Oscuro, navega a otra sección y vuelve a abrir MiniMarket. Después selecciona Automático y cambia el modo de color de Windows. En Oscuro, abre la vista de impresión de un recibo para comprobar que aparezca con texto negro sobre fondo blanco.
+
+### Impresora y escáner en caja
+
+En **MiniMarket.Desktop → Configuración**, elige la impresora de recibos. Para un lector USB en modo teclado, pulsa **Registrar lector USB** y escanea un código de al menos tres caracteres con el lector configurado para enviar Enter. Para un lector serie, selecciona su puerto COM y pulsa **Registrar puerto**. El registro del lector es local a la PC. La detección COM comprueba la presencia del puerto. La entrada de códigos en caja usa el modo teclado del lector.
+
+En **Punto de venta**, revisa los indicadores y pasa el cursor por uno para ver el motivo. Desconecta y reconecta el lector para comprobar el cambio de estado. La impresora informa los estados que publica su controlador a Windows. Si indica un error al cobrar, la venta queda guardada y el recibo se puede recuperar desde Ventas. En un navegador sin la aplicación de escritorio los indicadores quedan en gris.
+
+### Usar varias cajas en la red local
+
+1. Conecta las PC a la misma red privada de Windows. Ejecuta **MiniMarket.Desktop** en cada una.
+2. En **Configuración → Red local**, selecciona **PC principal** en la computadora que guarda SQLite. Pulsa **Aplicar y reiniciar**. Vuelve a Configuración, anota la IPv4 y genera un código de un solo uso. Vence en cinco minutos.
+3. En la otra PC, selecciona **Caja adicional** y aplica el cambio. En la misma sección escribe la IPv4 anterior y pega el código completo. Pulsa **Emparejar y reiniciar**. Genera un código nuevo para cada caja.
+4. Registra un producto en la principal y comprueba que aparezca en la caja adicional. Vende desde una caja y observa cómo cambia el stock en la otra. Para probar una caída, cierra la principal entre ventas y comprueba que en la caja adicional aparezca el indicador rojo y se deshabilite **Cobrar**.
+
+La PC principal conserva la base SQLite y los respaldos. Las cajas adicionales envían las ventas por HTTPS al puerto TCP 17837, verifican el certificado de la principal con el código de emparejamiento y usan un token individual. La numeración incorpora la caja de origen. El escáner y la impresora se consultan localmente en cada PC.
+
+El instalador ofrece configurar el firewall de la PC principal con una regla entrante limitada al ejecutable, TCP 17837, perfil privado y subred local. Si ejecutas desde Rider o cambias el rol después de instalar, puede ser necesario que un administrador habilite esa misma regla para el ejecutable que lanzas. Los cortes durante el envío pueden dejar el resultado del cobro sin confirmar. En ese caso, revisa el Historial antes de volver a cobrar.
+
+Para repetir la prueba de conexión, permisos y concurrencia en Windows, cierra MiniMarket y ejecuta `dotnet run --project tests/LanSmoke/LanSmoke.csproj`. La prueba usa una base temporal, TLS en loopback y los puertos locales de la aplicación.
+
+Como ampliación futura, un servicio central en internet podría sustituir el servidor LAN cuando existan tiendas en redes distintas. Requeriría autenticación administrada, base central y una política de conectividad. Una cola de ventas sin conexión también requeriría un diseño de reconciliación de stock y cobros.
+
+## Validar la migración de SQLite
+
+La API ejecuta las migraciones de EF Core al iniciar. Si encuentra una base anterior sin historial de migraciones, primero genera una copia verificada con nombre `*.pre-migration-*.db` junto al original. La migración inicial conserva las tablas existentes y crea las que faltan.
+
+Desde PowerShell 7, después de restaurar los paquetes de la solución, ejecuta:
+
+```powershell
+pwsh -File tests/phase0-smoke.ps1
+```
+
+También puedes pasar `-LegacyDatabase "C:\Ruta\respaldo-anterior.db"` con una copia estable para probar la actualización sin tocar la base de trabajo. Si `dotnet` no encuentra el SDK 10 de Rider, pasa su ruta con `-Dotnet`. El script comprueba una venta, dos solicitudes simultáneas contra la última unidad, UTC, la copia diaria y la apertura de un respaldo en otra base.
+
+## Funcionalidades actuales
+
+- Catálogo de productos: alta, edición, búsqueda y desactivación.
+- Inventario: entradas, salidas y ajustes con historial de movimientos.
+- Punto de venta: escaneo por lector de código, carrito, pagos en efectivo/tarjeta/billetera digital, vuelto y descuento automático de stock.
+- Historial de ventas: consulta de ventas recientes y reimpresión de recibo interno.
+- Gastos: registro y consulta por periodo.
+- Reportes: resumen de ventas y gastos en la API y exportación a Excel de ventas, gastos e inventario.
+- Dispositivos: consulta en Windows del estado de las impresoras instaladas; el recibo se imprime mediante el diálogo de impresión del navegador.
+
+Los recibos son internos y el sistema aún no se conecta con SUNAT. En Configuración puedes probar el lector USB, consultar las impresoras instaladas en Windows y elegir un recibo de 58 mm, de 80 mm o para hoja. En el cuadro de impresión debes confirmar el dispositivo y el papel compatible con su controlador. El resumen estima la utilidad neta restando de los ingresos el costo de los productos vendidos y los gastos registrados.
+
+En **Configuración → Base de datos y respaldos**, usa el selector de Windows para elegir las tres carpetas. El sistema comprueba que existan, sean escribibles y dispongan de espacio. Para la base activa usa una carpeta local. Las carpetas sincronizadas y de red se pueden usar para copias.
+
+Las preferencias de almacenamiento se guardan en `%AppData%\MiniMarket\settings.json`. La API usa la ruta de arranque habitual hasta elegir una nueva. Por defecto crea un respaldo cada 24 horas mientras está en ejecución y conserva hasta 30 copias automáticas y manuales en la carpeta principal. La segunda copia es opcional.
+
+Para mover o restaurar la base, programa el cambio desde Configuración, detén la API en Rider y vuelve a ejecutarla. Al iniciar se comprueba una copia con SQLite y se conserva el archivo original. Al restaurar también se genera un archivo `antes-de-restaurar-*.db` con el estado previo. Para validar el flujo con datos temporales, ejecuta `pwsh -File tests/phase0-smoke.ps1 -StorageWorkflow`.
+El lector USB tipo teclado se valida al recibir una lectura; el navegador no permite confirmar su conexión física.
+
+## Interfaz React y publicación
+
+El código de la nueva interfaz está en `frontend/`. Usa TypeScript y React con Vite, Tailwind, componentes locales estilo shadcn/ui, gráficos Recharts y transiciones Framer Motion. Con Node y npm instalados:
+
+```powershell
+Set-Location frontend
+npm install
+npm run build
+```
+
+Vite escribe la compilación en `src/MiniMarket.API/wwwroot/ui`. Vuelve a compilar y ejecutar `MiniMarket.Desktop`. En el menú aparece **Vista React** cuando la compilación está presente. Conserva la interfaz actual para Configuración, periféricos y cajas LAN mientras se termina de verificar la transición. Para desarrollo web, arranca primero la API desde su carpeta con `dotnet run --urls http://127.0.0.1:5075` y luego ejecuta `npm run dev` en `frontend`.
+
+En Productos puedes descargar una plantilla Excel, guardar los códigos como texto para conservar ceros y cargar el archivo completo. Si una fila falla, la importación se revierte. En Historial puedes anular una venta completa y devolver sus unidades al stock. El cierre diario compara lo contado con las ventas en efectivo vigentes al momento del cierre, según la fecha de Lima. Úsalo al acabar el día. Es un registro de conteo y no contempla fondo de caja ni retiros.
+
+Para verificar las funciones de tienda sobre una base temporal:
+
+```powershell
+pwsh -File tests/phase0-smoke.ps1 -StoreWorkflow
+```
+
+Cuando publiques el código, incluye la solución, `src/`, `frontend/`, `tests/`, `installer/`, el README y la configuración de compilación. Los datos SQLite, respaldos, publicaciones, certificados y dependencias instaladas se excluyen con `.gitignore`. Si npm genera `frontend/package-lock.json`, versiona ese archivo. El instalador compilado se adjunta a una **Release** de GitHub. El script de Inno Setup incluye el icono oficial del proyecto y ofrece el acceso directo en el escritorio. Si ya verificaste la vista React y quieres incluirla en la publicación, pasa `-IncludeReactPreview` al script `installer/build.ps1`.

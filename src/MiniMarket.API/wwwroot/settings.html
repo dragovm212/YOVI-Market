@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOVI Market | Configuración</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+</head>
+<body class="general-page settings-page">
+  <header class="topbar" id="app-header"></header>
+  <div class="layout">
+    <aside id="app-sidebar"></aside>
+    <main>
+      <header class="settings-heading"><h1>Configuración</h1><p>Dispositivos, apariencia y almacenamiento de la tienda.</p></header>
+      <div class="settings-grid">
+        <section class="panel settings-card" id="networkSettings" hidden>
+          <h2>Red local</h2>
+          <label for="networkRole">Modo de esta PC</label>
+          <select id="networkRole">
+            <option value="local">Solo esta PC</option>
+            <option value="principal">PC principal</option>
+            <option value="caja">Caja adicional</option>
+          </select>
+          <button class="button" type="button" id="saveNetworkRole">Aplicar y reiniciar</button>
+          <div id="networkPrimary" hidden>
+            <p id="networkAddress"></p>
+            <button class="button" type="button" id="pairingCodeButton">Generar código de emparejamiento</button>
+            <label for="pairingCode" id="pairingCodeLabel" hidden>Código de un uso. Vence en 5 minutos.</label>
+            <input id="pairingCode" readonly hidden>
+          </div>
+          <form id="networkRegister" hidden>
+            <label for="primaryAddress">Dirección IPv4 de la PC principal</label>
+            <input id="primaryAddress" placeholder="192.168.1.20" required>
+            <label for="primaryCode">Código de la PC principal</label>
+            <input id="primaryCode" autocomplete="off" required>
+            <button class="button" type="submit">Emparejar y reiniciar</button>
+          </form>
+          <output id="networkStatus" role="status"></output>
+        </section>
+        <section class="panel settings-card">
+          <h2>Escáner</h2>
+          <p>Conecta el lector USB, selecciona el campo y escanea un código. Si el lector no envía Enter, pulsa Verificar lectura.</p>
+          <form id="scannerTest">
+            <label for="scanTestInput">Código de prueba</label>
+            <div class="settings-actions">
+              <input id="scanTestInput" autocomplete="off" required>
+              <button class="button">Verificar lectura</button>
+            </div>
+          </form>
+          <output id="scanResult" role="status">Sin lectura en esta sesión.</output>
+          <p id="scannerRegistrationStatus" role="status">Disponible en la aplicación de Windows.</p>
+          <div id="scannerRegistrationControls" hidden>
+            <div class="settings-actions">
+              <button class="button" type="button" id="registerScanner">Registrar lector USB</button>
+              <button class="button secondary" type="button" id="clearScanner">Quitar registro</button>
+            </div>
+            <label for="scannerPort">Puerto serie (COM)</label>
+            <select id="scannerPort"><option value="">Selecciona un puerto</option></select>
+            <button class="button secondary" type="button" id="registerPort">Registrar puerto</button>
+          </div>
+        </section>
+        <section class="panel settings-card">
+          <h2>Impresora de recibos</h2>
+          <p>Consulta el estado en Windows y elige en el cuadro de impresión la impresora y el papel admitido por su controlador.</p>
+          <label for="printerSelect">Impresora de referencia</label>
+          <select id="printerSelect"><option value="">Predeterminada de Windows</option></select>
+          <output id="printerStatus" role="status">Consultando Windows…</output>
+          <output id="preferenceResult" role="status"></output>
+          <label for="paperSelect">Ancho del recibo</label>
+          <select id="paperSelect">
+            <option value="58">Compacto · 58 mm</option>
+            <option value="80">Compacto · 80 mm</option>
+            <option value="sheet">Hoja · según el controlador</option>
+          </select>
+          <div class="settings-actions">
+            <button class="button" id="testPrint">Imprimir prueba</button>
+            <button class="button secondary" id="refreshPrinters">Actualizar estado</button>
+          </div>
+        </section>
+        <section class="panel settings-card">
+          <h2>Apariencia</h2>
+          <p>Usa el selector Tema de la barra superior para cambiar entre Claro, Oscuro y Automático.</p>
+        </section>
+        <section class="panel settings-card">
+          <h2>Base de datos y respaldos</h2>
+          <dl class="storage-paths">
+            <dt>Archivo activo</dt><dd id="databasePath">Consultando…</dd>
+            <dt>Carpeta de respaldos</dt><dd id="backupDirectory">Consultando…</dd>
+            <dt>Segunda copia</dt><dd id="secondaryDirectory">Consultando…</dd>
+          </dl>
+          <div class="settings-actions">
+            <button class="button secondary" data-folder="database">Carpeta de la base</button>
+            <button class="button secondary" data-folder="backup">Carpeta de respaldos</button>
+            <button class="button secondary" data-folder="secondary">Carpeta de segunda copia</button>
+            <button class="button secondary" id="disableSecondary">Desactivar segunda copia</button>
+          </div>
+          <div id="pendingStorage" hidden>
+            <p id="pendingMessage"></p>
+            <button class="button" id="restartDesktop" hidden>Reiniciar MiniMarket</button>
+            <button class="button secondary" id="cancelStorage">Cancelar cambio pendiente</button>
+          </div>
+          <label for="backupList">Respaldos disponibles</label>
+          <select id="backupList"></select>
+          <div class="settings-actions">
+            <button class="button" id="createBackup">Hacer respaldo ahora</button>
+            <button class="button secondary" id="restoreBackup" disabled>Restaurar</button>
+          </div>
+          <output id="storageStatus" role="status"></output>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="settings-print" id="receiptOverlay">
+    <section class="receipt"><h2>YOVI Market</h2><p>Prueba de impresión</p><p id="printDetails"></p><p>Documento de prueba.</p></section>
+  </div>
+  <script src="/js/app-shell.js"></script>
+  <script src="/js/desktop-devices.js"></script>
+  <script src="/js/settings.js"></script>
+  <script src="/js/network-settings.js"></script>
+  <script src="/js/scanner-registration.js"></script>
+  <script src="/js/storage-settings.js"></script>
+</body>
+</html>

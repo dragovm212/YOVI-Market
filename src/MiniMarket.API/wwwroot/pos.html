@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOVI Market | Punto de venta</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+</head>
+<body class="general-page pos-page">
+  <header class="topbar" id="app-header"></header>
+  <div class="layout">
+    <aside id="app-sidebar"></aside>
+    <main>
+      <div class="device-indicators" aria-label="Estado de la caja">
+        <span data-name="Conexión" id="connectionIndicator" role="status"><i aria-hidden="true"></i><strong>Conexión</strong><span>Comprobando…</span></span>
+        <span id="printerIndicator" tabindex="0" data-name="Impresora"><i aria-hidden="true"></i><strong>Impresora</strong><span>No verificada</span></span>
+        <span id="scannerIndicator" tabindex="0" data-name="Escáner"><i aria-hidden="true"></i><strong>Escáner</strong><span>No verificado</span></span>
+        <span id="deviceNotice" class="device-announcement" role="status"></span>
+      </div>
+      <section class="pos-banner" aria-labelledby="pos-title">
+        <div>
+          <span class="pos-local"><i></i> Caja local</span>
+          <h1 id="pos-title">Punto de venta</h1>
+          <p>Busca o escanea un producto para iniciar la venta.</p>
+        </div>
+        <div class="pos-banner-links">
+          <a href="/settings.html">Escáner e impresora <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+      <div class="pos-grid">
+        <section class="panel catalog-panel" aria-labelledby="catalog-title">
+          <header class="pos-panel-heading">
+            <h2 id="catalog-title">Productos</h2>
+            <span class="product-count" id="availableCount" aria-live="polite">Cargando…</span>
+          </header>
+          <div class="scan-row">
+            <label class="scan-box">
+              <span aria-hidden="true">⌕</span>
+              <input id="scanInput" autocomplete="off" type="search" placeholder="Nombre o código de barras" aria-label="Buscar por nombre o código de barras">
+            </label>
+            <button class="button soft" id="searchButton">Buscar</button>
+          </div>
+          <div class="products-grid" id="productsGrid"></div>
+        </section>
+        <div class="pos-sale">
+        <section class="panel cart-panel" aria-labelledby="cart-title">
+          <header class="pos-panel-heading cart-heading">
+            <div><h2 id="cart-title">Venta actual</h2><div class="cart-subtitle" id="cartCount" aria-live="polite">0 productos</div></div>
+            <button class="icon-button" id="clearCart">Vaciar</button>
+          </header>
+          <div class="cart-lines" id="cartLines"></div>
+        </section>
+        <section class="panel checkout-panel" aria-labelledby="checkout-title">
+          <header class="pos-panel-heading"><h2 id="checkout-title">Cobro</h2></header>
+          <div class="checkout-total"><span>Total a cobrar</span><strong id="total" aria-live="polite">S/ 0.00</strong></div>
+          <div class="payment">
+            <span class="payment-label">Método de pago</span>
+            <div class="payment-options" role="group" aria-label="Método de pago"><button type="button" data-payment="1" aria-pressed="true">Efectivo</button><button type="button" data-payment="2" aria-pressed="false">Tarjeta</button><button type="button" data-payment="3" aria-pressed="false">Billetera</button></div><input id="paymentMethod" type="hidden" value="1">
+            <label for="amountReceived">Monto recibido (S/)</label>
+            <input id="amountReceived" type="number" min="0" step="0.01" inputmode="decimal" value="0.00">
+            <div class="change-row"><span>Vuelto</span><strong id="change">S/ 0.00</strong></div>
+            <div class="error" id="saleError" role="status"></div>
+            <button class="button primary charge" id="chargeButton" disabled>Cobrar y guardar venta</button>
+            <div class="internal-note">Emite un recibo interno.</div>
+          </div>
+        </section>
+      </div>
+      </div>
+    </main>
+  </div>
+  <div class="receipt-overlay" id="receiptOverlay"><section class="receipt" id="receipt"><h2>YOVI Market</h2><div class="receipt-sub" id="receiptTitle">RECIBO INTERNO DE VENTA</div><div class="receipt-meta" id="receiptMeta"></div><div class="receipt-lines" id="receiptLines"></div><div class="receipt-total" id="receiptTotalRow"><span>TOTAL</span><span id="receiptTotal"></span></div><div class="receipt-meta" id="receiptPayment"></div><div class="receipt-footer" id="receiptFooter">Documento interno, sin valor de comprobante tributario.</div><p class="print-warning" id="printWarning" role="status" hidden></p><div class="receipt-actions"><button class="button soft" id="closeReceipt">Nueva venta</button><button class="button primary" id="printReceipt">Imprimir recibo</button></div></section></div>
+  <script src="/js/app-shell.js"></script>
+  <script src="/js/desktop-devices.js"></script>
+  <script src="/js/pos-devices.js"></script>
+  <script>
+    let products = [];
+    const cart = new Map();
+    const money = marketFormat.money;
+    const escapeHtml = marketFormat.escapeHtml;
+    const productGrid = document.querySelector('#productsGrid');
+    const searchInput = document.querySelector('#scanInput');
+    function filteredProducts() {
+      const query = searchInput.value.trim().toLowerCase();
+      return products.filter(p => p.isActive && p.stock > 0 && (!query || p.name.toLowerCase().includes(query) || (p.code || '').toLowerCase().includes(query)));
+    }
+    function renderProducts() {
+      const found = filteredProducts();
+      document.querySelector('#availableCount').textContent = `${found.length} disponible${found.length === 1 ? '' : 's'}`;
+      productGrid.innerHTML = found.length ? found.slice(0, 24).map(p => `<button class="product-tile" data-product="${p.id}" ${p.stock <= 0 ? 'disabled' : ''}><span class="tile-icon">${escapeHtml(p.name.slice(0,2).toUpperCase())}</span><span class="tile-name">${escapeHtml(p.name)}</span><span class="tile-code">${p.code ? `Código ${escapeHtml(p.code)}` : 'Sin código'}</span><span class="tile-bottom"><span class="tile-price">${money(p.salePrice)}</span><span class="tile-stock">Stock ${p.stock}</span></span></button>`).join('') : '<div class="no-results">No hay coincidencias. Revisa Productos para agregar o actualizar el catálogo.</div>';
+    }
+    function addProduct(product) {
+      const current = cart.get(product.id)?.quantity || 0;
+      if (current >= product.stock) { document.querySelector('#saleError').textContent = `No hay más stock disponible de ${product.name}.`; return; }
+      cart.set(product.id, { product, quantity: current + 1 });
+      document.querySelector('#saleError').textContent = '';
+      renderCart();
+      searchInput.focus();
+    }
+    function renderCart() {
+      const lines = [...cart.values()];
+      const units = lines.reduce((sum, item) => sum + item.quantity, 0);
+      const total = lines.reduce((sum, item) => sum + item.quantity * Number(item.product.salePrice), 0);
+      document.querySelector('#cartCount').textContent = `${lines.length} producto${lines.length === 1 ? '' : 's'} · ${units} unidad${units === 1 ? '' : 'es'}`;
+      document.querySelector('#cartLines').innerHTML = lines.length ? lines.map(({product, quantity}) => `<div class="cart-line"><div><div class="line-name">${escapeHtml(product.name)}</div><div class="line-meta">${money(product.salePrice)} c/u</div><div class="qty-tools"><button data-minus="${product.id}" aria-label="Reducir cantidad">−</button><span>${quantity}</span><button data-plus="${product.id}" aria-label="Aumentar cantidad">+</button><button class="remove-line" data-remove="${product.id}">Quitar</button></div></div><div class="line-total">${money(quantity * Number(product.salePrice))}</div></div>`).join('') : '<div class="empty-cart"><span class="empty-mark" aria-hidden="true">▤</span><strong>Tu carrito está vacío</strong><span>Agrega un producto para empezar.</span></div>';
+
+      document.querySelector('#total').textContent = money(total);
+      const method = Number(document.querySelector('#paymentMethod').value);
+      const amount = document.querySelector('#amountReceived');
+      if (method !== 1) amount.value = total.toFixed(2);
+      amount.disabled = method !== 1;
+      const received = Number(amount.value) || 0;
+      document.querySelector('#change').textContent = money(method === 1 ? Math.max(received - total, 0) : 0);
+    }
+    const chargeButton = document.querySelector('#chargeButton');
+    const connection = document.querySelector('#connectionIndicator');
+    let online = false;
+    let charging = false;
+    let cartOutdated = false;
+    let uncertainSale = false;
+    let catalogRequest;
+    const updateChargeButton = () => { chargeButton.disabled = !online || charging || cartOutdated || uncertainSale; };
+
+    function setConnection(connected, message) {
+      online = connected;
+      connection.dataset.state = connected ? 'ready' : 'error';
+      connection.querySelector('span:last-child').textContent = message;
+      updateChargeButton();
+    }
+
+    function loadProducts() {
+      if (!catalogRequest)
+        catalogRequest = refreshCatalog().finally(() => { catalogRequest = null; });
+      return catalogRequest;
+    }
+
+    async function refreshCatalog() {
+      try {
+        const response = await fetch('/api/products', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Sin conexión con la PC principal o caja sin emparejar.');
+        products = await response.json();
+        renderProducts();
+        for (const [id, item] of cart) {
+          const latest = products.find(product => product.id === id);
+          if (!latest || !latest.isActive || latest.stock < item.quantity ||
+              Number(latest.salePrice) !== Number(item.product.salePrice)) cartOutdated = true;
+          else item.product = latest;
+        }
+        if (cartOutdated && !uncertainSale)
+          document.querySelector('#saleError').textContent = 'Cambió el stock o el precio. Vacía el carrito y vuelve a agregar los productos.';
+        renderCart();
+        setConnection(true, 'Conectada');
+      } catch (error) {
+        setConnection(false, error.message === 'Failed to fetch' ? 'Sin conexión' : error.message);
+      }
+    }
+
+    async function pollCatalog() {
+      await loadProducts();
+      setTimeout(pollCatalog, 3000);
+    }
+    async function findScannedProduct() {
+      const code = searchInput.value.trim().toLowerCase();
+      if (!code) { renderProducts(); return; }
+      const product = products.find(p => p.isActive && p.code && p.code.toLowerCase() === code);
+      if (product) { addProduct(product); searchInput.value = ''; renderProducts(); return; }
+      renderProducts();
+      const matches = filteredProducts();
+      if (matches.length === 1 && matches[0].name.toLowerCase() === code) addProduct(matches[0]);
+      else if (!matches.length) document.querySelector('#saleError').textContent = 'No se encontró un producto con ese código o nombre.';
+    }
+    productGrid.addEventListener('click', event => { const id = Number(event.target.closest('[data-product]')?.dataset.product); const product = products.find(p => p.id === id); if (product) addProduct(product); });
+    document.querySelector('#cartLines').addEventListener('click', event => {
+      const id = Number(event.target.dataset.plus || event.target.dataset.minus || event.target.dataset.remove);
+      if (!id) return;
+      const entry = cart.get(id);
+      if (event.target.dataset.remove) cart.delete(id);
+      else if (event.target.dataset.minus && entry) { if (entry.quantity <= 1) cart.delete(id); else entry.quantity--; }
+      else if (event.target.dataset.plus && entry) { if (entry.quantity < entry.product.stock) entry.quantity++; else document.querySelector('#saleError').textContent = 'La cantidad supera el stock disponible.'; }
+      renderCart();
+    });
+    searchInput.addEventListener('input', () => { renderProducts(); document.querySelector('#saleError').textContent = ''; });
+    searchInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); findScannedProduct(); } });
+    document.querySelector('#searchButton').addEventListener('click', findScannedProduct);
+    document.querySelectorAll('[data-payment]').forEach(button => {
+      button.addEventListener('click', () => {
+        const method = document.querySelector('#paymentMethod');
+        if (method.value !== '1' && button.dataset.payment === '1')
+          document.querySelector('#amountReceived').value = '0.00';
+        method.value = button.dataset.payment;
+        document.querySelectorAll('[data-payment]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+        renderCart();
+      });
+    });
+    document.querySelector('#amountReceived').addEventListener('input', renderCart);
+    document.querySelector('#clearCart').addEventListener('click', () => { if (uncertainSale && !window.confirm('Verifica primero en Historial si se guardó la venta anterior. ¿Iniciar una venta nueva?')) return;
+      cart.clear(); cartOutdated = false; uncertainSale = false;
+      document.querySelector('#saleError').textContent = ''; renderCart(); updateChargeButton(); });
+    chargeButton.addEventListener('click', async () => {
+      if (!online || charging || cartOutdated || uncertainSale) return;
+      const lines = [...cart.values()];
+      if (!lines.length) { document.querySelector('#saleError').textContent = 'Agrega productos antes de cobrar.'; return; }
+      const amountReceived = Number(document.querySelector('#amountReceived').value) || 0;
+      const paymentMethod = Number(document.querySelector('#paymentMethod').value);
+      const total = lines.reduce((sum, item) => sum + item.quantity * Number(item.product.salePrice), 0);
+      if (paymentMethod === 1 && amountReceived < total) { document.querySelector('#saleError').textContent = 'El monto recibido no cubre el total.'; return; }
+      const button = document.querySelector('#chargeButton');
+      button.disabled = true; button.textContent = 'Guardando…';
+      try {
+        const response = await fetch('/api/sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: lines.map(item => ({ productId: item.product.id, quantity: item.quantity })), paymentMethod, amountReceived }) });
+        const sale = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          if (response.status >= 500) uncertainSale = true;
+          if (response.status === 503) setConnection(false, 'Sin conexión');
+          throw new Error(sale.message || 'No se pudo registrar la venta.');
+        }
+        showReceipt(sale);
+        cart.clear();
+        cartOutdated = false;
+        document.querySelector('#amountReceived').value = '0.00';
+        renderCart();
+        await loadProducts();
+      } catch (error) {
+        if (error instanceof TypeError) {
+          uncertainSale = true;
+          setConnection(false, 'Sin conexión');
+        }
+        document.querySelector('#saleError').textContent = uncertainSale
+          ? 'No se pudo confirmar la venta. Revisa Historial antes de volver a cobrar.'
+          : error.message;
+      }
+      finally { charging = false; updateChargeButton(); button.textContent = 'Cobrar y guardar venta'; }
+    });
+    function showReceipt(sale) {
+      const methods = {1:'Efectivo',2:'Tarjeta',3:'Billetera digital'};
+      document.querySelector('#receiptTitle').textContent = 'RECIBO INTERNO DE VENTA';
+      document.querySelector('#receiptTotalRow').style.display = '';
+      document.querySelector('#receiptPayment').style.display = '';
+      document.querySelector('#receiptFooter').textContent = 'Documento interno, sin valor de comprobante tributario.';
+      document.querySelector('#closeReceipt').textContent = 'Nueva venta';
+      document.querySelector('#receiptMeta').innerHTML = `Venta ${escapeHtml(sale.number)}<br>${new Intl.DateTimeFormat('es-PE', { dateStyle:'short', timeStyle:'short' }).format(new Date(sale.createdAtUtc))}`;
+      document.querySelector('#receiptLines').innerHTML = sale.items.map(item => `<div class="receipt-line"><span>${item.quantity} × ${escapeHtml(item.productName)}</span><span>${money(item.lineTotal)}</span></div>`).join('');
+      document.querySelector('#receiptTotal').textContent = money(sale.total);
+      document.querySelector('#receiptPayment').innerHTML = `Pago: ${methods[sale.paymentMethod] || 'Otro'}<br>Recibido: ${money(sale.amountReceived)}${sale.paymentMethod === 1 ? `<br>Vuelto: ${money(sale.change)}` : ''}`;
+      document.querySelector('#receiptOverlay').classList.add('open');
+    }
+    document.querySelector('#closeReceipt').addEventListener('click', () => { document.querySelector('#receiptOverlay').classList.remove('open'); document.querySelector('#receiptTotalRow').style.display = ''; document.querySelector('#receiptPayment').style.display = ''; document.querySelector('#receiptFooter').textContent = 'Documento interno, sin valor de comprobante tributario.'; document.querySelector('#receiptTitle').textContent = 'RECIBO INTERNO DE VENTA'; document.querySelector('#closeReceipt').textContent = 'Nueva venta'; searchInput.focus(); document.querySelector('#saleError').textContent = ''; });
+    document.querySelector('#printReceipt').addEventListener('click', () => window.print());
+    if (matchMedia('(pointer: fine)').matches) searchInput.focus();
+    pollCatalog();
+  </script>
+</body>
+</html>
