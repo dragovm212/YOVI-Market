@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOVI Market | Ventas</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+</head>
+<body class="general-page sales-page">
+  <header class="topbar" id="app-header"></header>
+  <div class="layout"><aside id="app-sidebar"></aside>
+    <main>
+      <details class="panel" id="cashClosing" hidden>
+        <summary>Cierre de caja de hoy</summary>
+        <p id="cashExpected"></p>
+        <form id="cashCountForm" class="settings-actions">
+          <label>Contado en soles <input name="counted" type="number" min="0" max="1000000" step=".01" required></label>
+          <button class="button" type="submit">Registrar cierre</button>
+        </form>
+        <p id="closingStatus" role="status"></p>
+      </details><div class="heading"><div><h1>Historial de ventas</h1><div class="muted">Consulta las ventas recientes y vuelve a imprimir un recibo interno.</div></div><a class="button" href="/pos.html">＋ Nueva venta</a></div>
+      <section class="cards"><div class="card"><div class="card-label">Ventas de hoy</div><div class="card-value" id="todayCount">—</div></div><div class="card"><div class="card-label">Ingresos de hoy</div><div class="card-value" id="todayTotal">S/ 0.00</div></div><div class="card"><div class="card-label">Ventas guardadas</div><div class="card-value" id="allCount">—</div></div></section>
+      <section class="panel"><div class="toolbar"><div class="search"><input id="search" type="search" placeholder="Buscar por número o método de pago"></div><span class="pill" id="salesCount">Cargando…</span></div><div class="table-wrap"><table><thead><tr><th>VENTA</th><th>FECHA Y HORA</th><th>PRODUCTOS</th><th>MÉTODO DE PAGO</th><th>TOTAL</th><th>RECIBO</th></tr></thead><tbody id="salesRows"></tbody></table></div></section>
+    </main></div>
+  <div class="modal-backdrop" id="receiptOverlay"><section class="modal"><h2>YOVI Market</h2><div class="receipt-sub">RECIBO INTERNO DE VENTA</div><div id="receiptMeta" class="receipt-meta"></div><div id="receiptLines"></div><div class="receipt-total"><span>TOTAL</span><span id="receiptTotal"></span></div><div id="receiptPayment" class="receipt-meta"></div><div class="receipt-foot">Documento interno, sin valor de comprobante tributario.</div><div class="modal-actions"><button class="secondary" id="closeReceipt">Cerrar</button><button class="button" id="printReceipt">Imprimir recibo</button></div></section></div>
+  <script src="/js/app-shell.js"></script>
+  <script>
+    let sales = [];
+    let canCancelSales = !window.chrome?.webview;
+    const money = marketFormat.money;
+    const escapeHtml = marketFormat.escapeHtml;
+    const dateText = value => new Intl.DateTimeFormat('es-PE', { dateStyle:'short', timeStyle:'short' }).format(new Date(value));
+    const methodName = method => ({1:'Efectivo',2:'Tarjeta',3:'Billetera digital'}[method] || 'Otro');
+    async function loadSales() { const response = await fetch('/api/sales'); if (!response.ok) throw new Error('No se pudo cargar el historial.'); sales = await response.json(); render(); }
+    function render() {
+      const today = new Date().toLocaleDateString();
+      const todaySales = sales.filter(sale => !sale.cancelledAtUtc && new Date(sale.createdAtUtc).toLocaleDateString() === today);
+      document.querySelector('#todayCount').textContent = todaySales.length;
+      document.querySelector('#todayTotal').textContent = money(todaySales.reduce((sum,sale) => sum + Number(sale.total),0));
+      document.querySelector('#allCount').textContent = sales.length;
+      const query = document.querySelector('#search').value.trim().toLowerCase();
+      const visible = sales.filter(sale => sale.number.toLowerCase().includes(query) || methodName(sale.paymentMethod).toLowerCase().includes(query));
+      document.querySelector('#salesCount').textContent = `${visible.length} venta${visible.length === 1 ? '' : 's'} recientes`;
+      document.querySelector('#salesRows').innerHTML = visible.length ? visible.map(sale => `<tr><td><div class="sale-number">${escapeHtml(sale.number)}</div>${sale.cancelledAtUtc ? '<div class="sub">Anulada</div>' : ''}</td><td>${dateText(sale.createdAtUtc)}</td><td>${sale.items.reduce((sum,item) => sum + item.quantity,0)} unidad${sale.items.reduce((sum,item) => sum + item.quantity,0) === 1 ? '' : 'es'}<div class="sub">${sale.items.length} tipo${sale.items.length === 1 ? '' : 's'} de producto</div></td><td>${methodName(sale.paymentMethod)}</td><td class="money">${money(sale.total)}</td><td><button class="small" data-receipt="${sale.id}">Ver recibo</button> ${!sale.cancelledAtUtc && canCancelSales ? `<button class="small danger" data-cancel-sale="${sale.id}">Anular</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">No hay ventas que coincidan. Registra una desde Punto de venta.</td></tr>';
+    }
+    document.querySelector('#search').addEventListener('input', render);
+    if (window.chrome?.webview) {
+      fetch('/api/settings/network').then(response => response.ok ? response.json() : null)
+        .then(settings => { canCancelSales = Boolean(settings && settings.role !== 'caja'); render(); })
+        .catch(() => {});
+    }
+    document.querySelector('#salesRows').addEventListener('click', async event => {
+      const button = event.target.closest('[data-cancel-sale]');
+      if (!button || button.disabled) return;
+      const reason = window.prompt('Escribe el motivo de la anulación. Se devolverá todo el stock de esta venta.');
+      if (!reason?.trim() || !window.confirm('¿Confirmas la anulación completa?')) return;
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/sales/' + button.dataset.cancelSale + '/cancel', {
+          method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ reason })
+        });
+        if (!response.ok) {
+          const error = await response.json().catch(() => null);
+          throw new Error(error?.message ?? 'No se pudo anular la venta.');
+        }
+        await loadSales();
+      } catch (error) { window.alert(error.message); }
+      finally { button.disabled = false; }
+    });
+    document.querySelector('#salesRows').addEventListener('click', async event => { const id = event.target.dataset.receipt; if (!id) return; const response = await fetch(`/api/sales/${id}`); if (!response.ok) return; showReceipt(await response.json()); });
+    function showReceipt(sale) { const title = document.querySelector('.receipt-sub'); title.textContent = sale.cancelledAtUtc ? 'VENTA ANULADA' : 'RECIBO INTERNO DE VENTA'; document.querySelector('#receiptMeta').innerHTML = `Venta ${escapeHtml(sale.number)}<br>${dateText(sale.createdAtUtc)}`; document.querySelector('#receiptLines').innerHTML = sale.items.map(item => `<div class="receipt-line"><span>${item.quantity} × ${escapeHtml(item.productName)}</span><span>${money(item.lineTotal)}</span></div>`).join(''); document.querySelector('#receiptTotal').textContent = money(sale.total); document.querySelector('#receiptPayment').innerHTML = `Pago: ${methodName(sale.paymentMethod)}<br>Recibido: ${money(sale.amountReceived)}${sale.paymentMethod === 1 ? `<br>Vuelto: ${money(sale.change)}` : ''}`; document.querySelector('#receiptOverlay').classList.add('open'); }
+    document.querySelector('#closeReceipt').addEventListener('click', () => document.querySelector('#receiptOverlay').classList.remove('open'));
+    document.querySelector('#printReceipt').addEventListener('click', () => window.print());
+    loadSales().catch(error => { document.querySelector('#salesRows').innerHTML = `<tr><td colspan="6" class="error">${escapeHtml(error.message)} Inicia la API desde Rider y actualiza.</td></tr>`; });
+  </script>
+<script src="/js/cash-closing.js"></script>
+</body>
+</html>

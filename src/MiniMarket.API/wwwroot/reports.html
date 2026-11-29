@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOVI Market | Reportes</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+</head>
+<body class="general-page reports-page">
+  <header class="topbar" id="app-header"></header>
+  <div class="layout"><aside id="app-sidebar"></aside>
+    <main><div class="heading"><div><h1>Reportes</h1><div class="muted">Consulta resultados recientes y descarga hojas de cálculo para Excel.</div></div></div>
+      <section class="panel"><h2>Resumen del periodo</h2><div class="muted">Ventas y utilidad bruta estimada para las fechas elegidas.</div><div class="filters"><div class="field"><label for="fromDate">Desde</label><input id="fromDate" type="date"></div><div class="field"><label for="toDate">Hasta</label><input id="toDate" type="date"></div><button class="button" id="refresh">Actualizar resumen</button></div><div class="error" id="error"></div></section>
+      <section class="cards summary-cards"><div class="card"><div class="card-label">Ventas del periodo</div><div class="card-value" id="salesCount">—</div></div><div class="card"><div class="card-label">Ingresos registrados</div><div class="card-value" id="revenue">S/ 0.00</div></div><div class="card"><div class="card-label">Gastos registrados</div><div class="card-value" id="expensesTotal">S/ 0.00</div></div><div class="card"><div class="card-label">Utilidad neta estimada</div><div class="card-value" id="netProfit">S/ 0.00</div></div></section>
+      <section class="reports-grid"><article class="report-card"><div class="report-icon">XLSX</div><h2>Reporte de ventas</h2><p>Detalle por producto con fecha, cantidades, precio, costo, venta, utilidad bruta y forma de pago.</p><button class="button" id="exportSales">Descargar Excel de ventas</button></article><article class="report-card"><div class="report-icon">−</div><h2>Reporte de gastos</h2><p>Detalle de los gastos registrados en el periodo seleccionado, agrupables por categoría en Excel.</p><button class="button" id="exportExpenses">Descargar Excel de gastos</button></article><article class="report-card"><div class="report-icon">▤</div><h2>Inventario actual</h2><p>Catálogo activo con códigos, precios, costos, existencias y valor del inventario al costo.</p><button class="button secondary" id="exportInventory">Descargar Excel de inventario</button></article></section>
+      <div class="note"><strong>Utilidad neta estimada:</strong> ingresos menos costo de los productos vendidos y gastos registrados. Es un reporte administrativo; no incluye cálculo tributario ni reemplaza la contabilidad formal.</div>
+    </main></div>
+  <script src="/js/app-shell.js"></script>
+  <script>
+    const money = marketFormat.money;
+    const todayLocal = new Date();
+    const dateValue = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    const firstOfMonth = new Date(todayLocal.getFullYear(), todayLocal.getMonth(), 1);
+    document.querySelector('#fromDate').value = dateValue(firstOfMonth);
+    document.querySelector('#toDate').value = dateValue(todayLocal);
+    async function refreshSummary() {
+      document.querySelector('#error').textContent = '';
+      const from = document.querySelector('#fromDate').value;
+      const to = document.querySelector('#toDate').value;
+      if (from && to && from > to) { document.querySelector('#error').textContent = 'La fecha inicial no puede ser posterior a la fecha final.'; return; }
+      const query = new URLSearchParams(); if (from) query.set('from', from); if (to) query.set('to', to);
+      const response = await fetch(`/api/reports/summary?${query}`);
+      const summary = await response.json();
+      if (!response.ok) throw new Error(summary.message || 'No se pudo cargar el resumen.');
+      document.querySelector('#salesCount').textContent = summary.salesCount;
+      document.querySelector('#revenue').textContent = money(summary.revenue);
+      document.querySelector('#expensesTotal').textContent = money(summary.expensesTotal);
+      document.querySelector('#netProfit').textContent = money(summary.netProfit);
+    }
+    async function download(path, filename) {
+      document.querySelector('#error').textContent = '';
+      try { const response = await fetch(path); if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.message || 'No se pudo generar el archivo.'); } const blob = await response.blob(); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url); }
+      catch(error) { document.querySelector('#error').textContent = error.message; }
+    }
+    document.querySelector('#refresh').addEventListener('click', () => refreshSummary().catch(error => document.querySelector('#error').textContent = error.message));
+    document.querySelector('#exportSales').addEventListener('click', () => { const from = document.querySelector('#fromDate').value; const to = document.querySelector('#toDate').value; const query = new URLSearchParams(); if (from) query.set('from',from); if (to) query.set('to',to); download(`/api/reports/sales.xlsx?${query}`, `ventas-${from || 'inicio'}-${to || 'hoy'}.xlsx`); });
+    document.querySelector('#exportInventory').addEventListener('click', () => download('/api/reports/inventory.xlsx','inventario-actual.xlsx'));
+    document.querySelector('#exportExpenses').addEventListener('click', () => { const from = document.querySelector('#fromDate').value; const to = document.querySelector('#toDate').value; const query = new URLSearchParams(); if (from) query.set('from',from); if (to) query.set('to',to); download(`/api/reports/expenses.xlsx?${query}`,`gastos-${from || 'inicio'}-${to || 'hoy'}.xlsx`); });
+    refreshSummary().catch(error => document.querySelector('#error').textContent = error.message);
+  </script>
+</body>
+</html>

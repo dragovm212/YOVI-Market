@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+:root { --background: #f4f6f8; --foreground: #101725; --card: #fff; --muted-foreground: #4b5565; --border: #d1d7e0; --primary: #142747; --primary-foreground: #fff; }
+:root[data-theme="dark"] { color-scheme: dark; --background: #090e17; --foreground: #f5f7fa; --card: #131c2c; --muted-foreground: #b5bfce; --border: #46546a; --primary: #e2eaf6; --primary-foreground: #142747; }
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card);
+  --color-muted-foreground: var(--muted-foreground); --color-border: var(--border);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+}
+@layer base {
+  body { @apply bg-background text-foreground; font-family: 'Segoe UI', system-ui, sans-serif; }
+  input, select { @apply min-w-0 rounded-md border border-border bg-card px-3 py-2 text-sm; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-primary; }
+}
+@media print {
+  @page { margin: 3mm; }
+  body:has([data-receipt]) #root, [data-dialog-overlay], [data-no-print] { display: none !important; }
+  [data-dialog-content]:has([data-receipt]) { position: static; transform: none; width: 74mm; max-height: none; padding: 0; border: 0; box-shadow: none; }
+  [data-receipt], [data-dialog-content]:has([data-receipt]) { color: black; background: white; }
+}

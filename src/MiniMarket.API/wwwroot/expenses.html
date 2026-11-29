@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOVI Market | Gastos</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+</head>
+<body class="general-page expenses-page">
+  <header class="topbar" id="app-header"></header>
+  <div class="layout"><aside id="app-sidebar"></aside>
+    <main><div class="heading"><div><h1>Gastos del negocio</h1><div class="muted">Registra alquiler, servicios y otros gastos para estimar la utilidad neta.</div></div></div>
+      <section class="cards"><div class="metric"><div class="metric-label">Gastos del periodo</div><div class="metric-value" id="expenseTotal">S/ 0.00</div></div><div class="metric"><div class="metric-label">Movimientos registrados</div><div class="metric-value" id="expenseCount">0</div></div><div class="metric"><div class="metric-label">Categoría principal</div><div class="metric-value" id="topCategory">—</div></div></section>
+      <div class="grid"><section class="panel"><h2>Registrar gasto</h2><div class="sub">Guarda cada salida de dinero con su categoría y forma de pago.</div><form id="expenseForm"><div class="field"><label for="description">Descripción *</label><input id="description" maxlength="160" required placeholder="Ej. Recibo de electricidad"></div><div class="two-col"><div class="field"><label for="category">Categoría *</label><select id="category" required><option value="">Selecciona una</option><option>Alquiler</option><option>Servicios</option><option>Transporte</option><option>Sueldos</option><option>Mantenimiento</option><option>Empaques</option><option>Otros</option></select></div><div class="field"><label for="amount">Monto (S/) *</label><input id="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div></div><div class="field"><label for="paymentMethod">Método de pago</label><select id="paymentMethod"><option value="1">Efectivo</option><option value="2">Tarjeta</option><option value="3">Billetera digital</option></select></div><div class="field"><label for="note">Nota (opcional)</label><input id="note" maxlength="240" placeholder="Proveedor, número de recibo…"></div><div class="error" id="formError"></div><div class="actions"><button class="button" type="submit" id="saveExpense">Guardar gasto</button></div></form><div class="note"><strong>Evita contar dos veces el costo:</strong> no registres aquí la compra de mercadería si ya ingresaste su costo en el producto.</div></section>
+        <section class="panel"><h2>Movimientos recientes</h2><div class="sub">Filtra los gastos por periodo para revisar el detalle.</div><div class="toolbar"><input id="fromDate" type="date" aria-label="Desde"><input id="toDate" type="date" aria-label="Hasta"><span class="pill" id="periodCount">Cargando…</span></div><div class="toolbar"><input id="search" type="search" placeholder="Buscar descripción o categoría"></div><div class="table-wrap"><table><thead><tr><th>FECHA</th><th>DESCRIPCIÓN</th><th>CATEGORÍA</th><th>PAGO</th><th>MONTO</th></tr></thead><tbody id="expenseRows"></tbody></table></div></section></div>
+    </main></div>
+  <script src="/js/app-shell.js"></script>
+  <script>
+    let allExpenses = [];
+    const money = marketFormat.money;
+    const escapeHtml = marketFormat.escapeHtml;
+    const dateValue = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    const now = new Date(); document.querySelector('#fromDate').value = dateValue(new Date(now.getFullYear(), now.getMonth(), 1)); document.querySelector('#toDate').value = dateValue(now);
+    async function loadExpenses() {
+      const query = new URLSearchParams(); const from = document.querySelector('#fromDate').value; const to = document.querySelector('#toDate').value; if (from) query.set('from',from); if (to) query.set('to',to);
+      const response = await fetch(`/api/expenses/period?${query}`); if (!response.ok) throw new Error('No se pudieron cargar los gastos.'); allExpenses = await response.json(); renderExpenses();
+    }
+    function renderExpenses() {
+      const query = document.querySelector('#search').value.trim().toLowerCase();
+      const visible = allExpenses.filter(item => item.description.toLowerCase().includes(query) || item.category.toLowerCase().includes(query));
+      const total = allExpenses.reduce((sum,item) => sum + Number(item.amount),0);
+      const categories = allExpenses.reduce((map,item) => { map[item.category] = (map[item.category] || 0) + Number(item.amount); return map; },{});
+      document.querySelector('#expenseTotal').textContent = money(total); document.querySelector('#expenseCount').textContent = allExpenses.length;
+      document.querySelector('#topCategory').textContent = Object.entries(categories).sort((a,b) => b[1]-a[1])[0]?.[0] || '—';
+      document.querySelector('#periodCount').textContent = `${visible.length} gasto${visible.length === 1 ? '' : 's'}`;
+      document.querySelector('#expenseRows').innerHTML = visible.length ? visible.map(item => `<tr><td>${new Intl.DateTimeFormat('es-PE',{dateStyle:'short'}).format(new Date(item.createdAtUtc))}</td><td><strong>${escapeHtml(item.description)}</strong>${item.note ? `<div class="sub">${escapeHtml(item.note)}</div>` : ''}</td><td>${escapeHtml(item.category)}</td><td>${({1:'Efectivo',2:'Tarjeta',3:'Billetera digital'})[item.paymentMethod] || 'Otro'}</td><td class="expense-amount">${money(item.amount)}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">No hay gastos en este periodo.</td></tr>';
+    }
+    document.querySelector('#search').addEventListener('input', renderExpenses);
+    document.querySelector('#fromDate').addEventListener('change', () => loadExpenses().catch(showError));
+    document.querySelector('#toDate').addEventListener('change', () => loadExpenses().catch(showError));
+    document.querySelector('#expenseForm').addEventListener('submit', async event => {
+      event.preventDefault(); const button = document.querySelector('#saveExpense'); button.disabled = true;
+      const payload = { description:document.querySelector('#description').value, category:document.querySelector('#category').value, amount:Number(document.querySelector('#amount').value), paymentMethod:Number(document.querySelector('#paymentMethod').value), note:document.querySelector('#note').value || null };
+      try { const response = await fetch('/api/expenses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const result = await response.json().catch(()=>({})); if (!response.ok) throw new Error(result.message || 'No se pudo guardar el gasto.'); document.querySelector('#expenseForm').reset(); await loadExpenses(); }
+      catch(error) { document.querySelector('#formError').textContent = error.message; } finally { button.disabled = false; }
+    });
+    function showError(error) { document.querySelector('#formError').textContent = error.message; }
+    loadExpenses().catch(showError);
+  </script>
+</body>
+</html>
