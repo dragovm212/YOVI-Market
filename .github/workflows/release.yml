@@ -17,10 +17,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Validar los CMD y comprobar la versión
+        id: release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($cmd in 'Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
+            $code = Get-Content $cmd | Where-Object { $_ -match '^ "' } | ForEach-Object {
+              if ($_ -notmatch '^ "(.*)"( \^)?$') { throw "Línea incompleta en $cmd" }
+              $Matches[1]
+            }
+            if (!$code) { throw "Falta el comando de instalación en $cmd" }
+            $null = [scriptblock]::Create(($code -join ' '))
+          }
+          $versions = gh release list --limit 100 --json tagName | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'No se pudo consultar GitHub Releases' }
+          $exists = @($versions.tagName) -contains 'v2.1.0'
+          "exists=$exists" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v4
+        if: steps.release.outputs.exists != 'True'
         with:
           dotnet-version: '10.0.x'
       - name: Compilar y probar
+        if: steps.release.outputs.exists != 'True'
         shell: pwsh
         run: |
           dotnet build tests/LanSmoke/LanSmoke.csproj -c Release
@@ -28,6 +49,7 @@ jobs:
           $api = (Get-ChildItem src/MiniMarket.API/bin/Release/*/MiniMarket.API.dll | Select-Object -First 1).FullName
           ./tests/store-v2.ps1 -Dotnet (Get-Command dotnet.exe).Source -ApiDll $api
       - name: Empaquetar instalador
+        if: steps.release.outputs.exists != 'True'
         shell: pwsh
         run: |
           $compiler = Get-ChildItem "${env:ProgramFiles(x86)}/Inno Setup */ISCC.exe","$env:ProgramFiles/Inno Setup */ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -42,4 +64,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v2.1.0 outputs/YOVI-Market-2.1.0-Setup.exe Instalar-Requisitos-YOVI-Market.cmd Instalar-YOVI-Market.cmd --target "$env:GITHUB_SHA" --title "YOVI Market 2.1.0" --notes "Windows x64. Haz un respaldo y actualiza primero la PC principal y luego las cajas. Acceso con clave, caja táctil, búsqueda con Enter, Yape y Plin, recibos, estadísticas en vivo y análisis local con Gemini opcional."
+          if ("${{ steps.release.outputs.exists }}" -eq "True") {
+            gh release upload v2.1.0 Instalar-YOVI-Market.cmd --clobber
+            if ($LASTEXITCODE) { throw "No se pudo actualizar el CMD" }
+          } else {
+            gh release create v2.1.0 outputs/YOVI-Market-2.1.0-Setup.exe Instalar-Requisitos-YOVI-Market.cmd Instalar-YOVI-Market.cmd --target "$env:GITHUB_SHA" --title "YOVI Market 2.1.0" --notes "Windows x64. Haz un respaldo y actualiza primero la PC principal y luego las cajas. Acceso con clave, caja táctil, búsqueda con Enter, Yape y Plin, recibos, estadísticas en vivo y análisis local con Gemini opcional."
+            if ($LASTEXITCODE) { throw "No se pudo publicar el instalador" }
+          }
+          $release = gh release view v2.1.0 --json assets,url | ConvertFrom-Json
+          $release.url
+          foreach ($name in 'YOVI-Market-2.1.0-Setup.exe','Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
+            $asset = $release.assets | Where-Object name -eq $name
+            if (!$asset -or !$asset.size) { throw "No se encontró el archivo $name" }
+            Write-Output "$name $($asset.size) $($asset.url)"
+          }
