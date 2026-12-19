@@ -6,7 +6,7 @@ public sealed class StockMovement
 {
     private StockMovement() { }
 
-    public StockMovement(int productId, int quantityChange, StockMovementType type, string reason)
+    public StockMovement(int productId, decimal quantityChange, StockMovementType type, string reason)
     {
         if (productId <= 0) throw new ArgumentOutOfRangeException(nameof(productId));
         if (quantityChange == 0) throw new ArgumentOutOfRangeException(nameof(quantityChange), "El movimiento debe cambiar el stock.");
@@ -23,7 +23,7 @@ public sealed class StockMovement
     public int Id { get; private set; }
     public int ProductId { get; private set; }
     public Product? Product { get; private set; }
-    public int QuantityChange { get; private set; }
+    public decimal QuantityChange { get; private set; }
     public StockMovementType Type { get; private set; }
     public string Reason { get; private set; } = string.Empty;
     public DateTime CreatedAtUtc { get; private set; }

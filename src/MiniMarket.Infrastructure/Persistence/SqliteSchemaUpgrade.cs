@@ -68,7 +68,8 @@ public static class SqliteSchemaUpgrade
                 columns.Add(reader.GetString(0));
 
             // The initial migration creates modules that are absent in older releases.
-            if (columns.Count > 0 && table.Columns.Any(column => !columns.Contains(column.Name)))
+            if (columns.Count > 0 && table.Columns.Any(column => !columns.Contains(column.Name) && !Migrations.StoreV2.AddsColumn(table.Name, column.Name) &&
+                (table.Name, column.Name) is not (("Products", "Category") or ("Sales", "WalletKind"))))
                 throw new InvalidDataException($"La tabla {table.Name} tiene un esquema incompatible. Conserva el archivo original y revisa su versión antes de actualizar.");
         }
     }

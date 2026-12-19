@@ -13,7 +13,7 @@ public sealed class Expense
         if (string.IsNullOrWhiteSpace(category)) throw new ArgumentException("Selecciona una categoría.", nameof(category));
         if (category.Trim().Length > 80) throw new ArgumentException("La categoría no puede superar 80 caracteres.", nameof(category));
         if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "El monto debe ser mayor que cero.");
-        if (!Enum.IsDefined(paymentMethod)) throw new ArgumentOutOfRangeException(nameof(paymentMethod));
+        if (paymentMethod is not (PaymentMethod.Cash or PaymentMethod.Card or PaymentMethod.DigitalWallet)) throw new ArgumentOutOfRangeException(nameof(paymentMethod));
         if (note?.Length > 240) throw new ArgumentException("La nota no puede superar 240 caracteres.", nameof(note));
 
         Description = description.Trim();

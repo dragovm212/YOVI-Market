@@ -1,0 +1,42 @@
+#rollView{width:min(370px,98vw);max-height:95dvh;padding:0;overflow:hidden;background:#eef2f4}
+.rollScroll{overflow:auto;padding:14px 0;max-height:calc(95dvh - 125px);overscroll-behavior:contain}
+.rollTitle,.rollButtons{justify-content:space-between;padding:14px 18px;background:white}
+.rollTitle span{font-size:13px;color:var(--muted)}.rollButtons .plain{height:42px}
+#rollView .slip{box-shadow:0 3px 8px #1232}
+.slip{font:9pt/1.25 Consolas,'Liberation Mono','Courier New',monospace;width:var(--slip-width,80mm);padding:3mm;margin:0 auto;background:#fff;color:#000;text-align:center;font-variant-numeric:tabular-nums}
+.slip img{display:block;width:31mm;height:24.8mm;margin:0 auto 1.2mm;filter:grayscale(1) contrast(1.25)}
+.slip h3{font:700 10pt/1.15 Arial,sans-serif;letter-spacing:0}.slipNumber{font-weight:bold;font-size:10.5pt;margin-top:.8mm}
+.slipMeta{border-top:.3mm dashed;border-bottom:.4mm solid;margin-top:1.7mm;padding:1.8mm 0}
+.slipPair{display:flex;justify-content:space-between;gap:1mm;text-align:left;line-height:1.45}
+.slipGrid{display:grid;grid-template-columns:8.4mm 1fr 12mm 14.5mm;gap:1mm;align-items:baseline;text-align:right;font-size:8.8pt;break-inside:avoid;margin:.95mm 0;overflow-wrap:anywhere}
+.slipGrid>:first-child{text-align:center;font-weight:700}.slipGrid>:nth-child(2){text-align:left}
+.slipTitles{font-size:8pt;border-bottom:.3mm dashed;padding-bottom:1.5mm;margin:1.5mm 0 0}
+.slipLines{padding:1.3mm 0}.slipTotal{border-block:.45mm solid;padding:1.2mm 0;font:bold 14pt/1.2 Arial,sans-serif}.slipTotal .slipPair{align-items:center}.slipTotal b{font-size:15.5pt}
+.slipPay{padding:2.3mm 0;border-bottom:.3mm dashed;text-align:left;break-inside:avoid}
+.slipWallet{display:flex;align-items:center;gap:4mm}.slipWallet>div:last-child{flex:1}
+.walletLogo{width:14mm;height:11mm;filter:grayscale(1) contrast(4)}.walletLogo svg{width:100%;height:100%;display:block}
+.slip footer{padding-top:3.7mm;font-size:8.5pt;break-inside:avoid}.slip footer svg{display:block;margin:3mm auto 1mm}.sample{margin:3mm auto 1mm;font-weight:bold}
+#printCopy{position:fixed;top:0;left:-10000px;width:var(--slip-width,80mm);pointer-events:none}
+@media print{
+ body:has(#rollView[open]),html:has(#rollView[open]){margin:0!important;padding:0!important;background:white!important;overflow:visible!important;height:auto!important;min-height:0!important;width:var(--slip-width,80mm)!important}
+ body:has(#rollView[open])>:not(#printCopy):not(svg){display:none!important}
+ dialog::backdrop{display:none!important;background:none!important;backdrop-filter:none!important}
+ body:has(#rollView[open])>svg{position:absolute;left:0;top:0}
+ #printCopy{position:static;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+#rollView{border:0;border-radius:14px;color:#162934;color-scheme:light}
+#rollView::backdrop{background:#0c233973}
+#rollView .flex{display:flex;align-items:center}#rollView button{border:0;cursor:pointer;border-radius:8px;padding:8px 18px;font-weight:600}
+#rollView .solid{color:white;background:#008356}#rollView .plain{color:#294452;background:#edf2f6}
+#printWarning{font-size:13px;padding:6px;background:#fff0d8}
+.slip,.slip *{box-sizing:border-box;letter-spacing:normal;overflow-wrap:anywhere;color:black!important;line-height:1.25}
+.slip h3{margin:0}.slip .slipPair{line-height:1.45}.slip footer{display:block;text-align:center}
+html[data-paper="58"]{--slip-width:58mm}
+html[data-paper="58"] .slip{padding:2mm;font-size:8pt}
+html[data-paper="58"] .slipGrid{font-size:7.2pt;grid-template-columns:7mm 1fr 9mm 10mm;gap:.6mm}
+html[data-paper="58"] .slipTotal b{font-size:12pt}
+@media print{
+ html:has(#rollView[open]) body #printCopy{display:block!important;visibility:visible!important}
+ body:has(#rollView[open]) #printCopy *{visibility:visible!important}
+ html[data-paper=sheet]:has(#rollView[open]),html[data-paper=sheet] body:has(#rollView[open]){width:auto!important}
+}

@@ -1,7 +1,6 @@
 param(
     [string]$Executable = 'work/phase2-publish/MiniMarket.Desktop.exe',
-    [string]$DotnetRoot = "$env:USERPROFILE/.dotnet",
-    [switch]$VerifyDevices
+    [string]$DotnetRoot = "$env:USERPROFILE/.dotnet"
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,18 +30,7 @@ try {
                         [Windows.Automation.AutomationElement]::ControlTypeProperty,
                         [Windows.Automation.ControlType]::Document)
                     $webContents = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $document)
-                    if ($webContents -and $webContents.Current.Name -match 'Punto de venta') {
-                        if ($VerifyDevices) {
-                            $elements = $webContents.FindAll([Windows.Automation.TreeScope]::Descendants,
-                                [Windows.Automation.Condition]::TrueCondition)
-                            $names = @($elements | ForEach-Object { $_.Current.Name })
-                            $scanner = $names | Where-Object { $_ -match '^Escáner: (Registra|Windows)' }
-                            $printer = $names | Where-Object { $_ -match '^Impresora: ' -and $_ -notmatch 'no respondió' }
-                            if (!$scanner -or !$printer) {
-                                Start-Sleep -Milliseconds 250
-                                continue
-                            }
-                        }
+                    if ($webContents -and $webContents.Current.Name -match 'Acceso') {
                         $windowOpened = $true
                         break
                     }
@@ -51,15 +39,14 @@ try {
         }
         Start-Sleep -Milliseconds 250
     }
-    if (!$windowOpened) { throw 'No se confirmó la ventana con el POS cargado y la API protegida.' }
+    if (!$windowOpened) { throw 'No se confirmó la ventana con el acceso cargado y la API protegida.' }
 
     $second = Start-Process $exe -PassThru
     if (!$second.WaitForExit(5000) -or $app.HasExited) {
         if (!$second.HasExited) { Stop-Process -Id $second.Id }
         throw 'La segunda instancia debía devolver el foco a la primera.'
     }
-    'Correcto: ventana WinForms, POS en WebView2, API protegida, SQLite aislado e instancia única.'
-    if ($VerifyDevices) { 'Correcto: WebView2 recibió el estado local de impresora y escáner.' }
+    'Correcto: ventana WinForms, Acceso en WebView2, API protegida, SQLite aislado e instancia única.'
 } finally {
     if ($app -and !$app.HasExited) {
         $null = $app.CloseMainWindow()

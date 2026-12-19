@@ -32,9 +32,11 @@ public sealed class SqliteCashClosingRepository(MiniMarketDbContext database) : 
     private async Task<decimal> ExpectedAsync(DateTime from, DateTime to, CancellationToken cancellationToken)
     {
         var sales = await database.Sales.Where(sale => sale.CreatedAtUtc >= from && sale.CreatedAtUtc < to &&
-            sale.Cancellation == null && sale.PaymentMethod == PaymentMethod.Cash)
-            .Select(sale => sale.Total).ToListAsync(cancellationToken);
-        return sales.Sum();
+            sale.Cancellation == null)
+            .Select(sale => sale.Cash).ToListAsync(cancellationToken);
+        var collections = await database.Collections.Where(c => c.PaidUtc >= from && c.PaidUtc < to)
+            .Select(c => c.Amount).ToListAsync(cancellationToken);
+        return sales.Sum() + collections.Sum();
     }
 
     private static CashClosingDto ToDto(CashClosing closing) =>

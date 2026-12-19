@@ -17,7 +17,9 @@ public sealed class ProductService(IProductRepository repository)
     public async Task<ProductDto> CreateAsync(CreateProductRequest request, CancellationToken cancellationToken = default)
     {
         await EnsureCodeIsAvailableAsync(request.Code, null, cancellationToken);
-        var product = new Product(request.Name, request.Code, request.SalePrice, request.PurchaseCost, request.Stock, request.MinimumStock);
+        var product = new Product(request.Name, request.Code, request.SalePrice, request.PurchaseCost, request.Stock, request.MinimumStock, request.ByWeight ?? false, request.ExpiresOn);
+        product.SetCategory(request.Category);
+        product.SetPromotion(request.PromoPercent ?? 0, request.PromoEnd);
         await repository.AddAsync(product, cancellationToken);
         await repository.SaveChangesAsync(cancellationToken);
         if (product.Stock > 0)
@@ -34,6 +36,13 @@ public sealed class ProductService(IProductRepository repository)
         if (product is null) return null;
 
         await EnsureCodeIsAvailableAsync(request.Code, id, cancellationToken);
+        if (request.PreviousStock is { } original && original != product.Stock)
+            throw new OperationConflictException("El stock cambió en otra caja. Vuelve a abrir el producto.");
+        if (request.ByWeight.HasValue && request.ByWeight.Value != product.ByWeight)
+            throw new ArgumentException("Crea otro producto para cambiar de unidad de medida.");
+        if (request.ByWeight.HasValue || request.ExpiresOn.HasValue) product.SetExpiry(request.ExpiresOn);
+        if (request.Category is not null) product.SetCategory(request.Category);
+        if (request.PromoPercent is { } percent) product.SetPromotion(percent, request.PromoEnd);
         var stockChange = request.Stock - product.Stock;
         product.Update(request.Name, request.Code, request.SalePrice, request.PurchaseCost, request.MinimumStock);
         product.ChangeStock(request.Stock);

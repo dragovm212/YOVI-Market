@@ -17,6 +17,9 @@ public sealed class ExcelProductImport(MiniMarketDbContext database, ProductServ
             sheet.Cell(1, column + 1).Value = Headers[column];
             sheet.Column(column + 1).Width = 18;
         }
+        sheet.Cell(1, 7).Value = "Unidad";
+        sheet.Cell(1, 8).Value = "Categoría";
+        sheet.Column(7).Width = 16;
         sheet.Column(2).Style.NumberFormat.Format = "@";
         sheet.Row(1).Style.Font.Bold = true;
         using var output = new MemoryStream();
@@ -69,22 +72,26 @@ public sealed class ExcelProductImport(MiniMarketDbContext database, ProductServ
         var cells = Enumerable.Range(1, Headers.Length).Select(row.Cell).ToArray();
         if (cells.Any(cell => cell.HasFormula))
             throw new ArgumentException($"Fila {row.RowNumber()}: escribe valores, sin fórmulas.");
+        var unit = row.Cell(7).GetString().Trim().ToLowerInvariant();
+        if (row.Cell(8).HasFormula || row.Cell(7).HasFormula || unit is not ("" or "kg" or "unidad" or "und" or "und."))
+            throw new ArgumentException($"Fila {row.RowNumber()}: usa kg o unidad en la séptima columna.");
+        var byWeight = unit == "kg";
         var name = cells[0].GetString().Trim();
         var code = cells[1].GetString().Trim();
         if (name.Length is 0 or > 160 || code.Length > 80 ||
             !cells[2].TryGetValue<decimal>(out var price) || price < 0 ||
             !cells[3].TryGetValue<decimal>(out var cost) || cost < 0 ||
-            !TryQuantity(cells[4], out var stock) || !TryQuantity(cells[5], out var minimum))
-            throw new ArgumentException($"Fila {row.RowNumber()}: revisa el nombre, el precio, el costo y las cantidades enteras.");
-        return (row.RowNumber(), new(name, code.Length == 0 ? null : code, price, cost, stock, minimum));
+            !TryQuantity(cells[4], byWeight, out var stock) || !TryQuantity(cells[5], byWeight, out var minimum))
+            throw new ArgumentException($"Fila {row.RowNumber()}: revisa el nombre, el precio, el costo y las cantidades según la unidad.");
+        return (row.RowNumber(), new(name, code.Length == 0 ? null : code, price, cost, stock, minimum, byWeight, Category: row.Cell(8).GetString()));
     }
 
-    private static bool TryQuantity(IXLCell cell, out int quantity)
+    private static bool TryQuantity(IXLCell cell, bool byWeight, out decimal quantity)
     {
         quantity = 0;
         if (!cell.TryGetValue<decimal>(out var value) || value < 0 || value > int.MaxValue ||
-            value != decimal.Truncate(value)) return false;
-        quantity = (int)value;
+            value != decimal.Round(value, byWeight ? 3 : 0)) return false;
+        quantity = value;
         return true;
     }
 }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YOVI Market · Acceso</title><script src="/js/appearance.js"></script>
+<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"></head><body>
+<div id="login" class="login">
+<section class="access">
+<div class="accessTop"><strong class="flex" id="boxTitle">YOVI Market</strong><button class="plain" onclick="location.reload()">Reconectar</button></div>
+<form class="pinPanel" id="signin" hidden>
+<h1 id="welcome">Ingresa tu PIN o clave</h1>
+<p id="hint" hidden>Elige un PIN de 6 dígitos como mínimo o una contraseña de 8 caracteres o más.</p>
+<input id="account" placeholder="Usuario" aria-label="Usuario" list="known" autocomplete="off" required minlength="2" maxlength="48"><datalist id="known"></datalist>
+<input type="password" id="secret" required autocomplete="off" maxlength="256" aria-label="PIN o contraseña" placeholder="PIN o contraseña">
+<input type="password" id="repeat" hidden autocomplete="off" maxlength="256" aria-label="Repite la clave" placeholder="Repite la clave">
+<div id="pad" class="pad"></div><button class="plain" id="submit">Ingresar</button>
+</form>
+<form id="pair" hidden><h2>Enlazar con la PC principal</h2><p>Si ya configuraste esta caja, comprueba la red local y pulsa Reconectar.</p>
+<input name="address" placeholder="IP de la PC principal" required><input name="code" placeholder="Código de vinculación" required><button class="solid">Enlazar caja</button></form>
+<div id="pinMessage" role="alert">Verificando conexión…</div>
+</section>
+<section class="brand"><div id="pattern"></div><div class="halo"></div><div class="logo" role="img" aria-label="YOVI Market. Todo lo que necesitas, cerca de ti"></div></section>
+</div>
+<script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script>
+<script src="/js/login.js"></script></body></html>

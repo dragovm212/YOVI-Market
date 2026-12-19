@@ -15,6 +15,24 @@ public sealed class MiniMarketDbContext(DbContextOptions<MiniMarketDbContext> op
     public DbSet<CashClosing> CashClosings => Set<CashClosing>();
     public DbSet<Expense> Expenses => Set<Expense>();
 
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
+    public DbSet<PriceChange> PriceChanges => Set<PriceChange>();
+    public DbSet<CollectionPayment> Collections => Set<CollectionPayment>();
+    public DbSet<OperatorAccount> Operators => Set<OperatorAccount>();
+    public DbSet<RegisterShift> Shifts => Set<RegisterShift>();
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var entry in ChangeTracker.Entries<Product>().Where(e => e.State == EntityState.Modified).ToList())
+        {
+            var price = entry.Property(p => p.SalePrice);
+            if (price.IsModified && price.CurrentValue != price.OriginalValue)
+                PriceChanges.Add(new PriceChange(0, entry.Entity.Id, price.OriginalValue, price.CurrentValue, DateTime.UtcNow));
+        }
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var product = modelBuilder.Entity<Product>();
@@ -24,7 +42,14 @@ public sealed class MiniMarketDbContext(DbContextOptions<MiniMarketDbContext> op
         product.HasIndex(x => x.Code).IsUnique();
         product.Property(x => x.SalePrice).HasPrecision(12, 2);
         product.Property(x => x.PurchaseCost).HasPrecision(12, 2);
-        product.Property(x => x.Stock).IsConcurrencyToken();
+        // SQLite preserves whole values in existing INTEGER columns and accepts fractional quantities.
+        product.Property(x => x.Stock).HasConversion<double>().IsConcurrencyToken();
+        product.Property(x => x.MinimumStock).HasConversion<double>();
+        product.Property(x => x.SalePrice).IsConcurrencyToken();
+        product.Property(x => x.PromoPercent).IsConcurrencyToken();
+        product.Property(x => x.PromoEnd).IsConcurrencyToken();
+        modelBuilder.Entity<StockMovement>().Property(x => x.QuantityChange).HasConversion<double>();
+        modelBuilder.Entity<SaleItem>().Property(x => x.Quantity).HasConversion<double>();
         product.Property(x => x.IsActive).IsConcurrencyToken();
 
         var movement = modelBuilder.Entity<StockMovement>();

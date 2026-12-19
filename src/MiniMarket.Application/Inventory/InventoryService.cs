@@ -7,12 +7,12 @@ public sealed record StockMovementDto(
     int Id,
     int ProductId,
     string ProductName,
-    int QuantityChange,
+    decimal QuantityChange,
     string Type,
     string Reason,
     DateTime CreatedAtUtc);
 
-public sealed record AdjustStockRequest(int QuantityChange, string Reason);
+public sealed record AdjustStockRequest(decimal QuantityChange, string Reason);
 
 public sealed class InventoryService(IProductRepository repository)
 {

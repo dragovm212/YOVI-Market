@@ -32,8 +32,6 @@ public sealed class SqliteSaleRepository(MiniMarketDbContext dbContext) : ISaleR
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 }

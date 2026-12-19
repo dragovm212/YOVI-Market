@@ -6,6 +6,7 @@
   <title>YOVI Market | Configuración</title>
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
+  <link rel="stylesheet" href="/css/store.css">
 </head>
 <body class="general-page settings-page">
   <header class="topbar" id="app-header"></header>
@@ -14,6 +15,13 @@
     <main>
       <header class="settings-heading"><h1>Configuración</h1><p>Dispositivos, apariencia y almacenamiento de la tienda.</p></header>
       <div class="settings-grid">
+        <section class="panel settings-card" id="updatesPanel" hidden>
+          <h2>Actualizaciones · <span id="currentVersion"></span></h2>
+          <label><input type="checkbox" id="autoUpdates"> Buscar y descargar al abrir YOVI Market</label>
+          <p>El instalador te pedirá confirmación al salir. Actualiza todas las cajas a la misma versión.</p>
+          <button class="button" type="button" id="checkUpdates">Buscar ahora</button>
+          <output id="updateStatus" role="status"></output>
+        </section>
         <section class="panel settings-card" id="networkSettings" hidden>
           <h2>Red local</h2>
           <label for="networkRole">Modo de esta PC</label>
@@ -117,6 +125,7 @@
   <script src="/js/app-shell.js"></script>
   <script src="/js/desktop-devices.js"></script>
   <script src="/js/settings.js"></script>
+  <script src="/js/updates.js"></script>
   <script src="/js/network-settings.js"></script>
   <script src="/js/scanner-registration.js"></script>
   <script src="/js/storage-settings.js"></script>

@@ -33,7 +33,7 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
         sheet.Cell(1, 1).Style.Font.FontSize = 16;
         sheet.Cell(2, 1).Value = $"Periodo: {from?.ToString("dd/MM/yyyy") ?? "Inicio"} al {to?.ToString("dd/MM/yyyy") ?? "Hoy"}";
 
-        var headers = new[] { "Fecha", "N.º venta", "Producto", "Código", "Cantidad", "Precio unitario", "Costo unitario", "Venta", "Utilidad bruta estimada", "Pago" };
+        var headers = new[] { "Fecha", "N.º venta", "Producto", "Código", "Cantidad", "Precio unitario", "Costo unitario", "Venta", "Utilidad bruta estimada", "Pago", "Unidad", "Descuento", "Cajero" };
         for (var index = 0; index < headers.Length; index++) sheet.Cell(4, index + 1).Value = headers[index];
         StyleHeader(sheet.Range(4, 1, 4, headers.Length));
 
@@ -51,9 +51,29 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
             sheet.Cell(row, 8).Value = item.LineTotal;
             sheet.Cell(row, 9).Value = item.LineTotal - item.UnitCost * item.Quantity;
             sheet.Cell(row, 10).Value = PaymentLabel(sale.PaymentMethod);
+            sheet.Cell(row, 11).Value = item.ByWeight ? "kg" : "und.";
+            sheet.Cell(row, 12).Value = item.Discount;
+            sheet.Cell(row, 13).Value = sale.Cashier;
             row++;
         }
 
+        var payments = workbook.Worksheets.Add("Cobros");
+        string[] labels = ["Venta", "Efectivo neto", "Tarjeta", "Billetera", "Fiado original", "Cliente", "Billetera utilizada"];
+        for (int i = 0; i < labels.Length; i++) payments.Cell(1, i + 1).Value = labels[i];
+        StyleHeader(payments.Range(1, 1, 1, labels.Length));
+        var paymentRow = 1;
+        foreach (var sale in reportSales)
+        {
+            paymentRow++;
+            payments.Cell(paymentRow, 1).Value = sale.Number;
+            payments.Cell(paymentRow, 2).Value = sale.Cash;
+            payments.Cell(paymentRow, 3).Value = sale.Card;
+            payments.Cell(paymentRow, 4).Value = sale.Wallet;
+            payments.Cell(paymentRow, 5).Value = sale.Customer is null ? 0 : sale.Total;
+            payments.Cell(paymentRow, 6).Value = sale.Customer;
+            payments.Cell(paymentRow, 7).Value = sale.Wallet > 0 ? sale.WalletKind ?? "Yape / Plin" : "";
+        }
+        payments.Columns().AdjustToContents();
         if (row == 5) sheet.Cell(5, 1).Value = "No hay ventas en el periodo seleccionado.";
         else
         {
@@ -81,7 +101,7 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
         sheet.Cell(1, 1).Style.Font.Bold = true;
         sheet.Cell(1, 1).Style.Font.FontSize = 16;
         sheet.Cell(2, 1).Value = $"Generado: {DateTime.Now:dd/MM/yyyy HH:mm}";
-        var headers = new[] { "Producto", "Código", "Precio de venta", "Costo unitario", "Stock", "Stock mínimo", "Valor al costo" };
+        var headers = new[] { "Producto", "Código", "Precio de venta", "Costo unitario", "Stock", "Stock mínimo", "Valor al costo", "Unidad", "Próximo vencimiento", "Precio vigente", "Categoría" };
         for (var index = 0; index < headers.Length; index++) sheet.Cell(4, index + 1).Value = headers[index];
         StyleHeader(sheet.Range(4, 1, 4, headers.Length));
 
@@ -95,6 +115,10 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
             sheet.Cell(row, 5).Value = product.Stock;
             sheet.Cell(row, 6).Value = product.MinimumStock;
             sheet.Cell(row, 7).Value = product.PurchaseCost * product.Stock;
+            sheet.Cell(row, 8).Value = product.ByWeight ? "kg" : "und.";
+            sheet.Cell(row, 9).Value = product.ExpiresOn?.ToString("dd/MM/yyyy");
+            sheet.Cell(row, 10).Value = product.EffectivePrice;
+            sheet.Cell(row, 11).Value = product.Category;
             if (product.Stock <= product.MinimumStock) sheet.Range(row, 1, row, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#fff4ce");
             row++;
         }
@@ -177,6 +201,8 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
         PaymentMethod.Cash => "Efectivo",
         PaymentMethod.Card => "Tarjeta",
         PaymentMethod.DigitalWallet => "Billetera digital",
+        PaymentMethod.Mixed => "Mixto",
+        PaymentMethod.Credit => "Fiado",
         _ => "Otro"
     };
 

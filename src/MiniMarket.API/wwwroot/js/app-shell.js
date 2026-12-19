@@ -3,6 +3,9 @@ const sections = [
   ['/', 'Productos', '◇'],
   ['/inventory.html', 'Inventario', '▦'],
   ['/sales.html', 'Historial de ventas', '↗'],
+  ['/statistics.html', 'Estadísticas', '◷'],
+  ['/assistant.html', 'YOVI IA', '✦'],
+  ['/store.html', 'Gestión de tienda', '▣'],
   ['/expenses.html', 'Gastos', '−'],
   ['/reports.html', 'Reportes', '▥'],
   ['/settings.html', 'Configuración', '⚙']
@@ -81,3 +84,55 @@ if (window.chrome?.webview) {
       document.querySelector('#app-header .brand').setAttribute('aria-label', 'YOVI Market, punto de venta');
     }).catch(() => {});
 }
+
+window.storeApi = async function(path, body) {
+  const options = body === undefined ? { cache: 'no-store' } : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  };
+  const response = await fetch('/api/' + path, options);
+  if (response.status === 401) requestLogin();
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(result.message || 'No se pudo completar la operación.');
+  return result;
+};
+
+window.paymentSummary = sale => {
+  const { money, escapeHtml } = marketFormat;
+  const details = [];
+  if (sale.subtotal > sale.total) details.push('Descuento ' + money(sale.subtotal - sale.total));
+  if (sale.cash > 0) details.push('Efectivo ' + money(sale.cash));
+  if (sale.card > 0) details.push('Tarjeta ' + money(sale.card));
+  if (sale.wallet > 0) details.push((sale.walletKind || 'Yape / Plin') + ' ' + money(sale.wallet));
+  if (sale.customer) details.push('Fiado a ' + escapeHtml(sale.customer) + ' · ' + money(sale.total));
+  if (sale.paymentMethod === 1 || sale.cash > 0)
+    details.push('Efectivo recibido ' + money((sale.cash ?? sale.total) + sale.change), 'Vuelto ' + money(sale.change));
+  if (sale.cashier) details.push('Atendió ' + escapeHtml(sale.cashier));
+  return details.join('<br>');
+};
+
+function requestLogin() { location.replace('/login.html'); }
+
+window.storeSession = storeApi('session').then(session => {
+  if (!session.name) { requestLogin(); return session; }
+  if (session.name) {
+    const logout = document.createElement('button');
+    logout.className = 'small utility';
+    logout.textContent = 'Salir · ' + session.name;
+    logout.onclick = async () => {
+      await storeApi('session/logout', {});
+      requestLogin();
+    };
+    document.querySelector('.topbar-actions').prepend(logout);
+  }
+  if (session.cashier) {
+    const allowed = ['/pos.html', '/sales.html'];
+    if (session.station !== 'P0001') allowed.push('/settings.html');
+    navigation.querySelectorAll('a').forEach(link => {
+      if (!allowed.includes(link.getAttribute('href'))) link.remove();
+    });
+    if (!allowed.includes(currentPath)) location.replace('/pos.html');
+    document.querySelector('.brand').href = '/pos.html';
+    if (session.station === 'P0001') document.querySelector('.pos-banner-links a')?.remove();
+  }
+  return session;
+}).catch(() => null);

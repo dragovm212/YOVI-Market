@@ -1,4 +1,43 @@
-# MiniMarket
+# YOVI Market 2.1.0
+
+[Descargar el instalador de Windows x64](https://github.com/dragovm212/YOVI-Market/releases/latest) · [Requisitos de Windows](Instalar-Requisitos-YOVI-Market.cmd)
+
+### Actualizar las cajas
+
+1. En la PC principal, crea un respaldo en **Configuración → Base de datos y respaldos**. Termina los cobros y sal de YOVI Market en ambas computadoras.
+2. Instala `YOVI-Market-2.1.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
+3. Abre primero la principal y comprueba el inventario y las ventas anteriores. El programa genera una copia previa a la migración junto a la base de datos. Abre la otra caja y verifica que muestre el mismo catálogo.
+4. Las versiones deben coincidir entre cajas. El instalador lleva .NET 10 y, si falta WebView2, descarga su instalador desde Microsoft. En ese caso se necesita internet.
+
+### Uso diario
+
+- Al abrir el sistema usa tu cuenta existente. Si no hay usuarios, crea al primer administrador en la principal. Elige un PIN de al menos 6 dígitos o una contraseña de 8 caracteres o más. Añade cajeros en **Más → Gestión de tienda → Usuarios**. La caja adicional solo tiene permisos de venta. El candado bloquea la sesión y **Más → Cambiar mi clave** cambia tus credenciales.
+- Escribe un nombre o código y pulsa **Enter**. Si hay varias coincidencias, elige con las flechas y confirma con Enter. Usa **3*9071** para tres unidades, **F2** para buscar, **Esc** para limpiar y **F4** para efectivo. Asigna categorías en Productos o en la octava columna del Excel. La estrella marca favoritos.
+- Confirma los abonos de Yape y Plin en la aplicación del banco. Los pagos históricos sin identificación siguen agrupados. Busca el código corto del recibo en Ventas para reimprimir. En Configuración selecciona 80 mm, 58 mm o una hoja.
+- **Estadísticas** consulta la PC principal cada tres segundos. Muestra las ventas válidas por hora o acumuladas, comparadas con ayer hasta la misma hora. Las ventas al fiado se registran una sola vez. Los abonos cuentan en el efectivo del cierre.
+- **Turno** permite abrir la caja con un fondo y cerrarla indicando el efectivo contado. El cálculo suma el fondo, las ventas en efectivo vigentes del turno y los abonos recibidos en esa PC. Se conservan cierres independientes por estación. Los retiros y gastos se concilian aparte. El cierre diario de Reportes reúne todas las cajas. Las ventas fuera de turno aparecen en el resumen diario.
+- **Productos** permite elegir unidad o kilo al crear cada artículo. Las fichas anteriores se conservan por unidad. Para un nuevo artículo a granel, usa precio por kg y hasta tres decimales de peso. Para imprimir una etiqueta, genera un EAN-13 de uso interno, guarda y pulsa **Etiqueta**.
+- El campo de vencimiento de la ficha indica la fecha más próxima. Compras conserva las fechas de cada ingreso. Revisa la fecha de la ficha cuando agotes un lote. El filtro de vencimientos muestra los próximos 30 días y los artículos vencidos con existencias.
+- En **Punto de venta**, pulsa **Pausar** para atender al siguiente cliente. Las ventas pausadas quedan en el perfil local de esa caja y usuario. El stock se valida al retomar y al cobrar. Los botones frecuentes se basan en ventas previas de ese perfil.
+- Una oferta porcentual se aplica hasta su último día, inclusive. **Descuento** indica soles adicionales a restar al total. En **Mixto**, escribe lo pagado por tarjeta y billetera y después el efectivo recibido. Yape o Plin se registran manualmente.
+- En **Fiado**, identifica al cliente. En **Gestión de tienda → Fiados** registra los abonos de efectivo por venta. Los reportes incluyen la venta original una sola vez. Una venta con abonos registrados queda protegida contra anulación.
+- **Gestión de tienda → Compras** suma al stock y adopta el nuevo costo unitario. El historial de precios registra los cambios del precio base. En **Reportes** consulta el día, la semana o el mes y los importes vendidos por producto.
+
+### YOVI IA
+
+El resumen del administrador funciona sin internet. Usa hasta 28 días completos para calcular la rotación y estima la compra según el plazo de entrega y el mínimo de cada producto. Con menos de siete días transcurridos desde la primera venta del periodo, solo sugiere recuperar el mínimo. Las consultas locales reconocen ventas, margen, horarios, reposición y promociones.
+
+Gemini es opcional. Revisa primero el plan y los límites de tu cuenta en Google AI Studio. En Windows, agrega la variable de usuario `YOVI_GEMINI_API_KEY` en la PC principal y reinicia la aplicación. No publiques tu clave. Antes de cada consulta revisa y autoriza el envío de las tendencias que se muestran. Google puede usar los datos del plan gratuito para mejorar sus productos. El texto libre, los importes y los nombres se quedan en tu equipo. La respuesta es orientativa y no modifica precios ni inventarios.
+
+### Conexión y actualizaciones
+
+Si cambia la IP de la PC principal, la caja intenta encontrarla por el nombre de Windows guardado y comprueba su certificado. Las cajas emparejadas antes de la actualización aprenden ese nombre al conectar correctamente por primera vez con la versión 2. Si la red no resuelve el nombre, vuelve a emparejar con la nueva IPv4.
+
+Si se corta la red al cobrar, usa **Confirmar operación pendiente**. Se conserva el identificador original para evitar repetir un cobro. La PC principal debe estar disponible para confirmar ventas.
+
+En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.1.1`, adjunta `YOVI-Market-2.1.1-Setup.exe` y genera el archivo con el argumento `-Version 2.1.1`.
+
+## Desarrollo
 
 Sistema de punto de venta para una tienda pequeña. Solución .NET 10 organizada en capas con arquitectura hexagonal.
 
@@ -32,15 +71,15 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 
 ### Generar el instalador
 
-Instala [Inno Setup](https://jrsoftware.org/isdl.php) y descarga el instalador de [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/#download-section). Desde la raíz ejecuta:
+Instala [Inno Setup](https://jrsoftware.org/isdl.php) y ejecuta este comando desde la raíz.
 
 ```powershell
-pwsh -File installer/build.ps1 -WebViewInstaller "C:\Descargas\MicrosoftEdgeWebview2Setup.exe"
+pwsh -File installer/build.ps1 -Version 2.1.0
 ```
 
-El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.1.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
 
-Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Si omites `-WebViewInstaller`, la PC destino debe tener WebView2 Evergreen instalado antes de ejecutar Setup. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
+Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Puedes incluir un instalador de WebView2 firmado por Microsoft con `-WebViewInstaller`. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 
 ### Cambiar la apariencia
 
@@ -112,7 +151,7 @@ npm run build
 
 Vite escribe la compilación en `src/MiniMarket.API/wwwroot/ui`. Vuelve a compilar y ejecutar `MiniMarket.Desktop`. En el menú aparece **Vista React** cuando la compilación está presente. Conserva la interfaz actual para Configuración, periféricos y cajas LAN mientras se termina de verificar la transición. Para desarrollo web, arranca primero la API desde su carpeta con `dotnet run --urls http://127.0.0.1:5075` y luego ejecuta `npm run dev` en `frontend`.
 
-En Productos puedes descargar una plantilla Excel, guardar los códigos como texto para conservar ceros y cargar el archivo completo. Si una fila falla, la importación se revierte. En Historial puedes anular una venta completa y devolver sus unidades al stock. El cierre diario compara lo contado con las ventas en efectivo vigentes al momento del cierre, según la fecha de Lima. Úsalo al acabar el día. Es un registro de conteo y no contempla fondo de caja ni retiros.
+En Productos puedes descargar una plantilla Excel, guardar los códigos como texto para conservar ceros y cargar el archivo completo. Si una fila falla, la importación se revierte. En Historial puedes anular una venta completa y devolver sus unidades al stock. El cierre diario compara lo contado con las ventas en efectivo vigentes al momento del cierre, según la fecha de Lima. Úsalo al acabar el día. Es un registro de conteo y excluye fondos de apertura y retiros. Los turnos por estación se administran desde Punto de venta.
 
 Para verificar las funciones de tienda sobre una base temporal:
 

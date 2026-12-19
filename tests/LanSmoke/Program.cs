@@ -84,6 +84,16 @@ secondClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue
 Require((await firstClient.GetAsync("/api/settings/storage")).StatusCode == HttpStatusCode.Forbidden, "Respaldo solo en PC principal");
 Require((await firstClient.GetAsync("/api/devices/printers")).StatusCode == HttpStatusCode.Forbidden, "Impresoras no se consultan por LAN");
 
+Require((await admin.GetAsync("/api/products")).StatusCode == HttpStatusCode.Unauthorized, "Proteger antes de configurar");
+var account = new { name = "Administrador", password = Guid.NewGuid().ToString("N") };
+Require((await admin.PostAsJsonAsync("/api/operators", account)).IsSuccessStatusCode, "Activar cuentas");
+Require((await admin.PostAsJsonAsync("/api/session/login", account)).IsSuccessStatusCode, "Acceso principal");
+foreach (var terminal in new[] { firstClient, secondClient })
+{
+    var login = await terminal.PostAsJsonAsync("/api/session/login", account);
+    Require(login.IsSuccessStatusCode, "Acceso de caja");
+    terminal.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").First().Split(';')[0]);
+}
 var seed = await admin.PostAsJsonAsync("/api/products", new { name = "Agua", salePrice = 5, purchaseCost = 2, stock = 1 });
 Require(seed.StatusCode == HttpStatusCode.Created, "Creación de producto");
 var product = await seed.Content.ReadFromJsonAsync<JsonElement>();
@@ -115,6 +125,7 @@ register = new MarketNetwork(registerFolder, registerFolder);
 Require(register.Options.Station is not null && register.Options.Fingerprint == fingerprint, "Configuración persistida");
 await using var proxy = NetworkHost.CreateRegister(options, register, session, log);
 await proxy.StartAsync();
+Require((await local.PostAsync("/api/session/login", JsonBody(account))).IsSuccessStatusCode, "Inicio de sesión en el proxy");
 Require((await local.GetAsync("/api/products")).IsSuccessStatusCode, "Proxy de caja");
 Require(!Directory.EnumerateFiles(registerFolder, "*.db").Any(), "La caja no crea SQLite");
 var secondSeed = await admin.PostAsJsonAsync("/api/products", new { name = "Pan", salePrice = 5, purchaseCost = 2, stock = 1 });
@@ -127,6 +138,17 @@ using var proxySale = await local.PostAsync("/api/sales", JsonBody(new
     amountReceived = 10
 }));
 Require(proxySale.StatusCode == HttpStatusCode.Created, "Venta enviada a través de la caja");
+Require(register.ServerName == Environment.MachineName, "Nombre de la principal guardado");
+Require((await local.PostAsync("/api/session/logout", JsonBody(new { }))).IsSuccessStatusCode, "Bloquear caja");
+Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.Unauthorized, "Caja sin sesión de operador");
+Require((await local.PostAsync("/api/session/login", JsonBody(account))).IsSuccessStatusCode, "Inicio de sesión por LAN");
+var user = await local.GetFromJsonAsync<JsonElement>("/api/session");
+Require(user.GetProperty("cashier").GetBoolean() && user.GetProperty("name").GetString() == account.name, "Permisos de caja tras login");
+Require((await local.PostAsync("/api/shifts/open", JsonBody(new { amount = 25 }))).IsSuccessStatusCode, "Abrir turno desde la caja");
+var opened = await local.GetFromJsonAsync<JsonElement>("/api/shifts");
+Require(opened.GetProperty("station").GetString() == register.Options.Station && opened.GetProperty("expected").GetDecimal() == 25,
+    "El fondo corresponde solo a la caja emparejada");
+Require((await local.PostAsync("/api/shifts/close", JsonBody(new { amount = 25 }))).IsSuccessStatusCode, "Cierre por LAN");
 await server.StopAsync();
 Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.ServiceUnavailable, "Catálogo sin conexión");
 Require((await local.PostAsync("/api/sales", JsonBody(sale))).StatusCode == HttpStatusCode.ServiceUnavailable, "Venta sin conexión");

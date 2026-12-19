@@ -76,18 +76,11 @@ internal static class NetworkHost
             return;
         }
         context.Items[MiniMarketHost.SaleStationKey] = station;
+        context.Response.Headers["Yovi-Server"] = Environment.MachineName;
         await next(context);
     }
 
-    private static bool IsRegisterRoute(HttpRequest request)
-    {
-        var path = request.Path.Value;
-        if (HttpMethods.IsPost(request.Method)) return path == "/api/sales";
-        if (!HttpMethods.IsGet(request.Method)) return false;
-        if (path is "/api/health" or "/api/products" or "/api/sales" or "/api/sales/period") return true;
-        return path is not null && path.StartsWith("/api/sales/", StringComparison.Ordinal) &&
-            int.TryParse(path.AsSpan("/api/sales/".Length), out _);
-    }
+    private static bool IsRegisterRoute(HttpRequest request) => StoreAccess.RegisterRoute(request);
 
     public static WebApplication CreateRegister(WebApplicationOptions options, MarketNetwork network,
         string session, DesktopErrorLog log)
@@ -110,12 +103,12 @@ internal static class NetworkHost
             var request = context.Request;
             if (IsRegisterRoute(request))
             {
-                await ForwardAsync(context);
+                await ForwardAsync(context, network);
                 return;
             }
 
             if (request.Path.Value?.EndsWith(".html", StringComparison.OrdinalIgnoreCase) == true &&
-                request.Path.Value is not ("/pos.html" or "/sales.html" or "/settings.html") || request.Path == "/")
+                request.Path.Value is not ("/login.html" or "/pos.html" or "/sales.html" or "/settings.html") || request.Path == "/")
             {
                 context.Response.Redirect("/pos.html");
                 return;
@@ -127,7 +120,7 @@ internal static class NetworkHost
         return app;
     }
 
-    private static async Task ForwardAsync(HttpContext context)
+    private static async Task ForwardAsync(HttpContext context, MarketNetwork network)
     {
         var request = context.Request;
         var client = context.RequestServices.GetService<HttpClient>();
@@ -136,7 +129,12 @@ internal static class NetworkHost
             await Unavailable(context, "Empareja esta caja con la PC principal en Configuración.");
             return;
         }
-        using var message = new HttpRequestMessage(new HttpMethod(request.Method), request.Path + request.QueryString);
+        var address = MarketNetwork.ParseAddress(network.ActiveAddress!);
+        var url = new Uri(address, request.Path + request.QueryString);
+        using var message = new HttpRequestMessage(new HttpMethod(request.Method), url);
+        if (request.Cookies.TryGetValue(StoreAccess.Cookie, out var sessionId) &&
+            sessionId.Length == 64 && sessionId.All(Uri.IsHexDigit))
+            message.Headers.Add("Cookie", StoreAccess.Cookie + "=" + sessionId);
         if (HttpMethods.IsPost(request.Method))
         {
             if (!request.HasJsonContentType() || request.ContentLength is null or > 131072)
@@ -151,11 +149,17 @@ internal static class NetworkHost
         try
         {
             using var upstream = await client.SendAsync(message, context.RequestAborted);
+            if (upstream.IsSuccessStatusCode && upstream.Headers.TryGetValues("Yovi-Server", out var names) &&
+                names.FirstOrDefault() is { } server)
+                network.RememberServer(address.Host, server);
             if (upstream.StatusCode == HttpStatusCode.Forbidden)
             {
                 await Unavailable(context, "La PC principal rechazó la caja. Vuelve a emparejarla.");
                 return;
             }
+            if (upstream.Headers.TryGetValues("Set-Cookie", out var cookies))
+                foreach (var value in cookies.Where(v => v.StartsWith(StoreAccess.Cookie + "=", StringComparison.Ordinal)))
+                    context.Response.Headers.Append("Set-Cookie", value);
             context.Response.StatusCode = (int)upstream.StatusCode;
             context.Response.ContentType = upstream.Content.Headers.ContentType?.ToString() ?? "application/json";
             await upstream.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
@@ -163,9 +167,35 @@ internal static class NetworkHost
         catch (Exception error) when (!context.Response.HasStarted && !context.RequestAborted.IsCancellationRequested &&
             error is HttpRequestException or TaskCanceledException)
         {
+            if (HttpMethods.IsGet(request.Method) && network.ServerName is { } server)
+                await FindPairedServer(client, network, server, context.RequestAborted);
             await Unavailable(context, HttpMethods.IsPost(request.Method)
                 ? "Se perdió la conexión al guardar. Revisa el Historial antes de intentar cobrar de nuevo."
                 : "Sin conexión con la PC principal.");
+        }
+    }
+
+    // Resolve only the paired computer. The existing client verifies its pinned TLS certificate.
+    private static async Task FindPairedServer(HttpClient client, MarketNetwork network, string server, CancellationToken ct)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(4));
+        try
+        {
+            var addresses = await Dns.GetHostAddressesAsync(server, System.Net.Sockets.AddressFamily.InterNetwork, deadline.Token);
+            foreach (var ip in addresses.Where(ip => MarketNetwork.IsPrivate(ip) && !IPAddress.IsLoopback(ip)))
+            {
+                if (ip.ToString() == network.ActiveAddress) continue;
+                var endpoint = new Uri(MarketNetwork.ParseAddress(ip.ToString()), "/api/health");
+                using var reply = await client.GetAsync(endpoint, deadline.Token);
+                if (!reply.IsSuccessStatusCode) continue;
+                network.RememberServer(ip.ToString(), server);
+                return;
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or System.Net.Sockets.SocketException)
+        {
+            // The next catalog refresh can retry after the LAN recovers.
         }
     }
 
@@ -181,7 +211,7 @@ internal static class NetworkHost
         settings.MapGet("", () => Results.Ok(new
         {
             network.Options.Role,
-            network.Options.Address,
+            Address = network.ActiveAddress,
             network.Options.Station,
             Addresses = network.Options.Role == "principal" ? MarketNetwork.LocalAddresses() : [],
             MarketNetwork.Port
@@ -214,7 +244,7 @@ internal static class NetworkHost
                 if (!response.IsSuccessStatusCode) return Results.BadRequest(new { message = "Código inválido, expirado o ya utilizado." });
                 var credentials = await response.Content.ReadFromJsonAsync<MarketNetwork.StationCredentials>(cancellationToken);
                 if (credentials is null) return Results.BadRequest(new { message = "Respuesta de emparejamiento inválida." });
-                network.SaveConnection(uri.Host, parts[0], credentials.Token, credentials.Station);
+                network.SaveConnection(uri.Host, parts[0], credentials.Token, credentials.Station, credentials.ServerName);
                 return Results.Ok(new { credentials.Station });
             }
             catch (ArgumentException error) { return Results.BadRequest(new { message = error.Message }); }

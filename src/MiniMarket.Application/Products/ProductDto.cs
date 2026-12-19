@@ -8,9 +8,9 @@ public sealed record ProductDto(
     string? Code,
     decimal SalePrice,
     decimal PurchaseCost,
-    int Stock,
-    int MinimumStock,
-    bool IsActive)
+    decimal Stock,
+    decimal MinimumStock,
+    bool IsActive, bool ByWeight, DateOnly? ExpiresOn, decimal PromoPercent, DateOnly? PromoEnd, decimal EffectivePrice, string? Category = null)
 {
     public static ProductDto From(Product product) => new(
         product.Id,
@@ -20,7 +20,7 @@ public sealed record ProductDto(
         product.PurchaseCost,
         product.Stock,
         product.MinimumStock,
-        product.IsActive);
+        product.IsActive, product.ByWeight, product.ExpiresOn, product.PromoPercent, product.PromoEnd, product.EffectivePrice, product.Category);
 }
 
 public sealed record CreateProductRequest(
@@ -28,13 +28,15 @@ public sealed record CreateProductRequest(
     string? Code,
     decimal SalePrice,
     decimal PurchaseCost,
-    int Stock,
-    int MinimumStock);
+    decimal Stock,
+    decimal MinimumStock, bool? ByWeight = null, DateOnly? ExpiresOn = null, decimal? PreviousStock = null,
+    decimal? PromoPercent = null, DateOnly? PromoEnd = null, string? Category = null);
 
 public sealed record UpdateProductRequest(
     string Name,
     string? Code,
     decimal SalePrice,
     decimal PurchaseCost,
-    int Stock,
-    int MinimumStock);
+    decimal Stock,
+    decimal MinimumStock, bool? ByWeight = null, DateOnly? ExpiresOn = null, decimal? PreviousStock = null,
+    decimal? PromoPercent = null, DateOnly? PromoEnd = null, string? Category = null);

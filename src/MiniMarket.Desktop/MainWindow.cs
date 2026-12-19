@@ -16,6 +16,7 @@ internal sealed class MainWindow : Form
     private readonly System.Windows.Forms.Timer activationTimer = new() { Interval = 300 };
     private readonly Icon marketIcon;
     private readonly ScannerRegistration scanner;
+    private readonly ReleaseUpdates updates;
     private readonly WindowsPrinterStatusService printers = new();
     private readonly System.Windows.Forms.Timer scannerTimer = new() { Interval = 25000 };
     private string? registration;
@@ -33,6 +34,8 @@ internal sealed class MainWindow : Form
         this.dataDirectory = dataDirectory;
         this.log = log;
         scanner = new ScannerRegistration(dataDirectory);
+        updates = new ReleaseUpdates(dataDirectory);
+        FormClosed += (_, _) => { if (!RestartRequested) updates.OnExit(); };
         scannerTimer.Tick += (_, _) => FinishRegistration(null, "No se recibió la lectura. Verifica que el escáner envíe Enter.");
 
         Text = "YOVI Market";
@@ -97,7 +100,9 @@ internal sealed class MainWindow : Form
                   }
                 });
                 """);
-            browser.Navigate(new Uri(address, "pos.html").AbsoluteUri);
+            browser.CookieManager.DeleteCookies(MiniMarket.API.StoreAccess.Cookie, address.AbsoluteUri);
+            browser.Navigate(new Uri(address, "login.html").AbsoluteUri);
+            if (updates.Enabled) _ = updates.CheckAsync(false);
         }
         catch (Exception error) when (!IsDisposed)
         {
@@ -122,6 +127,18 @@ internal sealed class MainWindow : Form
                 new Uri(source).AbsolutePath != "/settings.html") return;
             switch (type)
             {
+                case "updates.status":
+                    Reply(id, new { updates.Enabled, updates.VersionLabel });
+                    break;
+                case "updates.configure":
+                    if (new Uri(source).AbsolutePath != "/settings.html") return;
+                    updates.Configure(request.GetProperty("enabled").GetBoolean());
+                    Reply(id, new { updates.Enabled });
+                    break;
+                case "updates.check":
+                    if (new Uri(source).AbsolutePath != "/settings.html") return;
+                    Reply(id, await updates.CheckAsync(true));
+                    break;
                 case "devices.printers":
                     var result = await Task.Run(() => printers.GetPrintersAsync());
                     Reply(id, result);

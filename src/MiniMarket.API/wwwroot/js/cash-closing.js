@@ -7,7 +7,11 @@
     if (!response.ok) return;
     const value = await response.json();
     panel.hidden = false;
-    document.querySelector('#cashExpected').textContent = value.date + ' · Efectivo de ventas: ' + money(value.expected);
+    document.querySelector('#cashExpected').textContent = value.date + ' · Efectivo de ventas y abonos: ' + money(value.expected);
+    const report = await storeApi('statistics');
+    const labels = ['Efectivo en ventas','Yape','Plin','Tarjeta','Yape / Plin','Fiado'];
+    const totals = labels.map((label,i)=> label+' '+money(report.stations.reduce((total,s)=>total+s.payments[i],0)));
+    document.querySelector('#cashExpected').textContent += ' · '+totals.join(' · ');
     form.hidden = value.counted !== null;
     status.textContent = value.counted === null ? ''
       : 'Contado: ' + money(value.counted) + ' · Diferencia: ' + money(value.difference);

@@ -9,7 +9,7 @@ using System.Text.Json;
 namespace MiniMarket.Desktop;
 
 internal sealed record NetworkOptions(string Role = "local", string? Address = null, string? Fingerprint = null,
-    string? Token = null, string? Station = null);
+    string? Token = null, string? Station = null, string? ServerName = null);
 internal sealed record PairRequest(string Code);
 internal sealed record ConnectRequest(string Address, string Code);
 
@@ -42,10 +42,28 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
         lock (gate) Save(SettingsPath, Options.Role == role ? Options : new NetworkOptions(role));
     }
 
-    internal void SaveConnection(string address, string fingerprint, string token, string station)
+    internal void SaveConnection(string address, string fingerprint, string token, string station, string? serverName = null)
     {
         if (Options.Role != "caja") throw new ArgumentException("Activa el modo Caja adicional antes de emparejar.");
-        lock (gate) Save(SettingsPath, new NetworkOptions("caja", address, fingerprint, token, station));
+        lock (gate) Save(SettingsPath, new NetworkOptions("caja", address, fingerprint, token, station, serverName));
+    }
+
+    private NetworkOptions? lastKnown;
+    internal string? ActiveAddress => lastKnown?.Address ?? Options.Address;
+    internal string? ServerName => lastKnown?.ServerName ?? Options.ServerName;
+
+    internal void RememberServer(string address, string name)
+    {
+        if (name.Length is < 1 or > 63 || !name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-')) return;
+        lock (gate)
+        {
+            if (address == ActiveAddress && name == ServerName) return;
+            var current = ReadOptions(directory, appDirectory);
+            if (current.Role != "caja" || current.Token != Options.Token) return;
+            var updated = current with { Address = address, ServerName = name };
+            Save(SettingsPath, updated);
+            lastKnown = updated;
+        }
     }
 
     internal X509Certificate2 LoadCertificate()
@@ -87,7 +105,7 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
             stations.Add(new(id, HashToken(token)));
             Save(StationsPath, stations);
             pairingSecret = null;
-            return new(id, token);
+            return new(id, token, Environment.MachineName);
         }
     }
 
@@ -162,6 +180,6 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
     }
 
     private sealed record StoredStation(string Station, string TokenHash);
-    internal sealed record StationCredentials(string Station, string Token);
+    internal sealed record StationCredentials(string Station, string Token, string? ServerName = null);
 }
 

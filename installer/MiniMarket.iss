@@ -2,7 +2,7 @@
   #define PublishDir "..\work\desktop-publish"
 #endif
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "2.1.0"
 #endif
 
 [Setup]
@@ -17,7 +17,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=..\src\MiniMarket.Desktop\MiniMarket.ico
 UninstallDisplayIcon={app}\MiniMarket.Desktop.exe
 OutputDir=..\outputs
-OutputBaseFilename=YOVI-Market-Setup
+OutputBaseFilename=YOVI-Market-{#AppVersion}-Setup
 CloseApplications=yes
 RestartApplications=no
 SolidCompression=yes
@@ -33,7 +33,7 @@ Name: "startup"; Description: "Iniciar YOVI Market con Windows"; Flags: unchecke
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef WebViewInstaller
-Source: "{#WebViewInstaller}"; DestDir: "{tmp}"; DestName: "WebView2Setup.exe"; Flags: deleteafterinstall
+Source: "{#WebViewInstaller}"; DestDir: "{tmp}"; DestName: "WebView2Setup.exe"; Flags: dontcopy
 #endif
 
 [Icons]
@@ -45,9 +45,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "YOVIMarket"; Tasks: not startup; Flags: deletevalue
 
 [Run]
-#ifdef WebViewInstaller
-Filename: "{tmp}\WebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Preparando Microsoft Edge WebView2 Runtime..."; Check: NeedsWebView
-#endif
 Filename: "{app}\MiniMarket.Desktop.exe"; Description: "Abrir YOVI Market"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -122,14 +119,29 @@ begin
   Result := not (HasWebView(HKLM32) or HasWebView(HKLM64) or HasWebView(HKCU));
 end;
 
-function InitializeSetup(): Boolean;
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+  SetupPath, Verify, PowerShell: String;
 begin
-  Result := True;
-  #ifndef WebViewInstaller
-  if NeedsWebView() then
-  begin
-    MsgBox('Instala Microsoft Edge WebView2 Runtime (Evergreen) desde Microsoft y vuelve a ejecutar este instalador.', mbError, MB_OK);
-    Result := False;
+  Result := '';
+  if not NeedsWebView() then Exit;
+  Result := 'No se pudo instalar Microsoft WebView2. Revisa internet o instala WebView2 Evergreen y vuelve a intentar.';
+  SetupPath := ExpandConstant('{tmp}\WebView2Setup.exe');
+  try
+    #ifdef WebViewInstaller
+      ExtractTemporaryFile('WebView2Setup.exe');
+    #else
+      DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'WebView2Setup.exe', '', nil);
+    #endif
+    PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+    Verify := '-NoProfile -NonInteractive -Command "$ErrorActionPreference=''Stop''; ' +
+      '$s=Get-AuthenticodeSignature -LiteralPath ''.\WebView2Setup.exe''; ' +
+      'if ($s.Status -ne ''Valid'' -or $s.SignerCertificate.Subject -notmatch ''CN=Microsoft Corporation(?:,|$)'') {exit 1}"';
+    if not Exec(PowerShell, Verify, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then Exit;
+    if not Exec(SetupPath, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Code) then Exit;
+    if not NeedsWebView() then Result := '';
+  except
+    Result := Result + #13#10 + GetExceptionMessage;
   end;
-  #endif
 end;

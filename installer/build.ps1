@@ -2,7 +2,7 @@ param(
     [string]$Dotnet = 'dotnet',
     [string]$InnoCompiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
     [string]$WebViewInstaller,
-    [string]$Version = '1.0.0',
+    [string]$Version = '2.1.0',
     [switch]$IncludeReactPreview,
     [string]$LocalDotnetRuntime,
     [string]$RestoredArtifactsPath
@@ -49,7 +49,7 @@ if ($RestoredArtifactsPath) {
     $artifactsPath = (Resolve-Path -LiteralPath $RestoredArtifactsPath).Path
     $publishOptions += '--no-restore'
 }
-& $Dotnet publish $project -c Release @publishOptions --artifacts-path $artifactsPath -m:1 -p:UseSharedCompilation=false -o $publish
+& $Dotnet publish $project -c Release @publishOptions --artifacts-path $artifactsPath -m:1 -p:UseSharedCompilation=false "-p:Version=$Version" -o $publish
 if ($LASTEXITCODE) { throw 'No se pudo publicar la aplicación de escritorio.' }
 
 if ($LocalDotnetRuntime) {

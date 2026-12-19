@@ -1,0 +1,98 @@
+param(
+    [Parameter(Mandatory)] [string]$ApiDll,
+    [string]$Dotnet = 'dotnet'
+)
+$ErrorActionPreference = 'Stop'
+$api = (Resolve-Path -LiteralPath $ApiDll).Path
+$root = Split-Path $PSScriptRoot
+$folder = (New-Item -ItemType Directory -Path "$root/work/store-$([guid]::NewGuid())").FullName
+$base = "http://127.0.0.1:$(Get-Random -Minimum 20100 -Maximum 48000)"
+$priorDb = $env:ConnectionStrings__MiniMarket
+$priorSettings = $env:StorageSettingsFile
+$env:ConnectionStrings__MiniMarket = "Data Source=$folder/test.db"
+$env:StorageSettingsFile = "$folder/settings.json"
+$session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
+function Invoke-Store([string]$path, $data = $null, [int]$status = 0, [string]$verb = 'POST') {
+    $params = @{ Uri="$base/api/$path"; WebSession=$session; SkipHttpErrorCheck=$true; TimeoutSec=15 }
+    if ($null -ne $data) {
+        $params.Method = $verb
+        $params.ContentType = 'application/json'
+        $params.Body = ($data | ConvertTo-Json -Depth 8 -Compress)
+    }
+    $result = Invoke-WebRequest @params
+    if (($status -and $result.StatusCode -ne $status) -or (!$status -and $result.StatusCode -ge 400)) {
+        throw "$path $($result.StatusCode) $($result.Content)"
+    }
+    if ($result.Content) { return ($result.Content | ConvertFrom-Json -NoEnumerate) }
+}
+try {
+    $server = Start-Process $Dotnet -ArgumentList @("`"$api`"", '--urls', $base) -WorkingDirectory "$root/src/MiniMarket.API" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$folder/api.log" -RedirectStandardError "$folder/errors.log"
+    for ($i=0; $i -lt 80; $i++) {
+        try { $null = Invoke-RestMethod "$base/api/health" -TimeoutSec 1; break }
+        catch { Start-Sleep -Milliseconds 250 }
+    }
+    $null = Invoke-Store products $null 401
+    $user = @{name='Administrador';password=[guid]::NewGuid().ToString()}
+    $clerk = @{name='Cajero';password=[guid]::NewGuid().ToString()}
+    $null = Invoke-Store operators $user
+    $null = Invoke-Store products $null 401
+    $null = Invoke-Store 'session/login' $user
+    $data = @{ name='Arroz'; category='Abarrotes'; code='00010'; byWeight=$true; salePrice=10; purchaseCost=4; stock=5; minimumStock=1; promoPercent=10; promoEnd='2099-12-31' }
+    $p = Invoke-Store products $data
+    $null = Invoke-Store 'shifts/open' @{amount=20}
+    $null = Invoke-Store 'shifts/open' @{amount=20} 409
+    $sale = @{items=@(@{productId=$p.id; quantity=0.5; price=9}); paymentMethod=4; walletKind='Plin'; amountReceived=5; card=1; wallet=1; discount=0.50; expectedTotal=4; requestId=[guid]::NewGuid()}
+    $a = Invoke-Store sales $sale 201
+    $b = Invoke-Store sales $sale 200
+    if ($a.id -ne $b.id -or $a.change -ne 3 -or $a.cash -ne 2 -or $a.total -ne 4 -or (Invoke-Store "products/$($p.id)").stock -ne 4.5) { throw 'Venta duplicada o importe incorrecto.' }
+    $stats = Invoke-Store 'statistics'
+    if ($p.category -ne 'Abarrotes' -or $a.walletKind -ne 'Plin' -or $stats.stations[0].payments[2] -ne 1 -or
+        $stats.stations[0].count -ne 1 -or ($stats.stations[0].today | Measure-Object -Sum).Sum -ne 4) { throw 'Categoría, Plin o estadísticas incorrectas.' }
+    $summary = Invoke-Store 'insights?lead=3'
+    if ($summary.value -ne 4 -or $summary.preview -match 'Arroz|Administrador') { throw 'Resumen local incorrecto.' }
+    $null = Invoke-Store 'insights/ask' @{topic='ventas';preview=$summary.preview;consent=$false} 400
+    $sale.wallet=2
+    $null = Invoke-Store sales $sale 409
+    $debt = Invoke-Store sales @{items=@(@{productId=$p.id; quantity=1.25}); paymentMethod=5; customer='Cliente prueba'}
+    $null = Invoke-Store "debts/$($debt.id)/collect" @{amount=4}
+    $null = Invoke-Store "debts/$($debt.id)/collect" @{amount=8} 400
+    $null = Invoke-Store "sales/$($debt.id)/cancel" @{reason='Prueba'} 409
+    $debts = Invoke-Store debts
+    if ($debts[0].balance -ne 7.25 -or (Invoke-Store shifts).expected -ne 26) { throw 'El saldo no coincide.' }
+    $null = Invoke-Store 'shifts/close' @{amount=26}
+    if ((Invoke-Store shifts).history[0].expected -ne 26) { throw 'Turno incorrecto' }
+    $null = Invoke-Store "sales/$($a.id)/cancel" @{reason='Prueba'}
+    $after = (Invoke-Store 'statistics').stations[0]
+    if ($after.count -ne 1 -or $after.payments[2] -ne 0 -or $after.payments[5] -ne 11.25 -or
+        ($after.today | Measure-Object -Sum).Sum -ne 11.25) { throw 'Anulación o abono duplicado en estadísticas.' }
+    $supplier = Invoke-Store suppliers @{name='Mayorista'}
+    $null = Invoke-Store purchases @{supplierId=$supplier.id;productId=$p.id;cost=5;quantity=1.125;expiresOn='2099-05-01'}
+    $data.stock=4.875
+    $data.salePrice=12
+    $data.previousStock=4.875
+    $null = Invoke-Store "products/$($p.id)" $data 200 PUT
+    if ((Invoke-Store prices)[0].newPrice -ne 12 -or (Invoke-Store purchases)[0].quantity -ne 1.125) { throw 'Fallo de compras o historial.' }
+    $unit = Invoke-Store products @{name='Galletas';stock=5;salePrice=3}
+    $null = Invoke-Store sales @{items=@(@{productId=$unit.id;quantity=0.5});paymentMethod=1;amountReceived=4} 400
+    $null = Invoke-WebRequest "$base/api/reports/sales.xlsx" -WebSession $session -OutFile "$folder/ventas.xlsx"
+    $null = Invoke-Store operators $clerk
+    $null = Invoke-Store 'session/logout' @{}
+    $null = Invoke-Store 'session/login' $clerk
+    $newPin = (Get-Random -Minimum 100000 -Maximum 999999).ToString()
+    $null = Invoke-Store 'session/password' @{current=$clerk.password;replacement=$newPin}
+    $null = Invoke-Store 'session/logout' @{}
+    $clerk.password=$newPin
+    $null = Invoke-Store 'session/login' $clerk
+    $null = Invoke-Store 'statistics' $null 403
+    $null = Invoke-Store 'insights' $null 403
+    $null = Invoke-Store 'reports/summary' $null 403
+    $null = Invoke-Store products $data 403
+    if ((Invoke-Store products)[0].purchaseCost -ne 0) { throw 'El cajero recibió el costo.' }
+    $null = Invoke-Store sales @{items=@(@{productId=$unit.id;quantity=1});paymentMethod=1;amountReceived=4} 201
+    Write-Output 'OK: kg, mixtos, reintentos, promociones, anulaciones, fiados, turnos, compras, Excel y permisos.'
+}
+finally {
+    if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
+    $env:ConnectionStrings__MiniMarket = $priorDb
+    $env:StorageSettingsFile = $priorSettings
+}
