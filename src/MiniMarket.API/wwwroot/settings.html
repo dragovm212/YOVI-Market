@@ -7,6 +7,7 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
+  <link rel="stylesheet" href="/css/slip.css">
 </head>
 <body class="general-page settings-page">
   <header class="topbar" id="app-header"></header>
@@ -81,8 +82,14 @@
             <option value="80">Compacto · 80 mm</option>
             <option value="sheet">Hoja · según el controlador</option>
           </select>
+          <label for="samplePayment">Ejemplo de recibo</label>
+          <select id="samplePayment">
+            <option value="cash">Efectivo con vuelto</option>
+            <option value="Yape">Yape</option>
+            <option value="Plin">Plin</option>
+          </select>
           <div class="settings-actions">
-            <button class="button" id="testPrint">Imprimir prueba</button>
+            <button class="button" type="button" id="testPrint">Ver e imprimir prueba</button>
             <button class="button secondary" id="refreshPrinters">Actualizar estado</button>
           </div>
         </section>
@@ -119,11 +126,10 @@
       </div>
     </main>
   </div>
-  <div class="settings-print" id="receiptOverlay">
-    <section class="receipt"><h2>YOVI Market</h2><p>Prueba de impresión</p><p id="printDetails"></p><p>Documento de prueba.</p></section>
-  </div>
   <script src="/js/app-shell.js"></script>
   <script src="/js/desktop-devices.js"></script>
+  <script src="/js/market-art.js"></script>
+  <script src="/js/slip.js"></script>
   <script src="/js/settings.js"></script>
   <script src="/js/updates.js"></script>
   <script src="/js/network-settings.js"></script>

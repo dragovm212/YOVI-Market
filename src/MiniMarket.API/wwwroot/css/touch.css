@@ -236,7 +236,7 @@ button[data-action]>*{pointer-events:none}
 .advice th:first-child,.advice td:first-child{text-align:left}
 .advice summary{cursor:pointer;font-weight:600;color:var(--green)}
 .advice pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 Consolas,monospace}
-#gemini>*{margin-top:10px}#reply{white-space:pre-wrap}
+#gemini>*{margin-top:10px}
 @media(max-width:900px){.analysisGrid{grid-template-columns:1fr}}
 
 .advice .countAccess{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -255,8 +255,7 @@ button[data-action]>*{pointer-events:none}
 #checks button[aria-pressed=true]{box-shadow:0 0 0 2px var(--green)}
 #ideas{display:flex;gap:6px;flex-wrap:wrap}#ideas button{font-size:13px}
 #plans small{display:block;font-weight:500;color:var(--muted)}
-#answer,#reply,#preview{max-height:310px;overflow:auto;overflow-wrap:anywhere}
-#reply{white-space:pre-wrap;line-height:1.55}#reply:not(:empty){padding:15px;background:var(--bg);border-radius:12px}
+#answer,#preview{max-height:310px;overflow:auto;overflow-wrap:anywhere}
 #gemini label{display:block}#setup{display:block}
 #dataDetails{padding:10px 0}#lookup{width:100%}
 @media(max-width:960px){#checks{grid-template-columns:repeat(3,1fr)}}
@@ -264,3 +263,27 @@ button[data-action]>*{pointer-events:none}
 
 #priority{border-left:5px solid var(--green);padding:16px 22px;gap:6px}
 #todayAdvice{font-size:15px;white-space:pre-line;line-height:1.6;overflow-wrap:anywhere}
+
+/* Respuesta de Gemini */
+#reply:empty{display:none}
+#reply{--lavender:#7350cc;scroll-margin-top:calc(var(--bar) + 14px);min-width:0;padding:clamp(16px,2vw,30px);border-radius:20px;border:1px solid color-mix(in srgb,var(--lavender) 25%,var(--rule));background:linear-gradient(120deg,color-mix(in srgb,var(--lavender) 7%,var(--paper)),var(--paper) 80%);box-shadow:0 4px 16px #13293c08;overflow-wrap:anywhere}
+.adviceHeading{display:flex;align-items:center;gap:14px;margin-bottom:19px}
+.gemIcon{flex:none;display:grid;place-items:center;width:46px;height:46px;font:32px/1 'Segoe UI Symbol',sans-serif;color:white;border-radius:15px;background:linear-gradient(135deg,#408cec,#7551d6 58%,#cd65b8)}
+.gemLabel{display:block;color:var(--lavender);font-size:13px;font-weight:700;margin-bottom:4px}
+.adviceHeading h2{font-size:clamp(18px,1.65vw,25px);line-height:1.27}
+.adviceDeck{display:flex;flex-wrap:wrap;gap:13px}
+.adviceDeck>.adviceCard{flex:1 1 max(285px,calc((100% - 26px)/3));min-width:0}
+.adviceCard{--tone:var(--lavender);border:1px solid var(--rule);border-radius:15px;padding:17px 18px;background:var(--paper);box-shadow:0 2px 4px #0d223004}
+.adviceCard.coral{--tone:#be5440}.adviceCard.green{--tone:#008356}.adviceCard.amber{--tone:#ab6d0e}.adviceCard.blue{--tone:#276dce}
+.adviceCard h3{display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.35;letter-spacing:-.01em}
+.adviceGlyph{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--tone) 12%,var(--paper));color:var(--tone)}
+.adviceGlyph svg{width:19px;height:19px}
+#reply .adviceCard p,#reply .adviceMessage{font-size:15px;line-height:1.55;color:color-mix(in srgb,var(--ink) 76%,var(--muted));margin-top:10px}
+.adviceCard p+p{padding-top:10px;border-top:1px solid var(--rule)}
+.adviceMessage.error{color:#bd4936}
+[data-appearance=dark] #reply{--lavender:#b9a3ff}
+[data-appearance=dark] .adviceCard.coral,[data-appearance=dark] .adviceMessage.error{--tone:#ff9b88;color:var(--ink)}
+[data-appearance=dark] .adviceCard.green{--tone:#51d5a7}
+[data-appearance=dark] .adviceCard.amber{--tone:#efbd67}
+[data-appearance=dark] .adviceCard.blue{--tone:#87baff}
+@media(max-width:600px){.adviceDeck{gap:10px}.adviceCard{padding:14px}.gemIcon{width:38px;height:38px;font-size:27px}}

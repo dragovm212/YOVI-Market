@@ -66,12 +66,21 @@
 
   document.querySelector('#refreshPrinters').addEventListener('click', loadPrinters);
   document.querySelector('#testPrint').addEventListener('click', () => {
-    const receipt = document.querySelector('#receiptOverlay');
-    const printer = printerSelect.selectedOptions[0].textContent;
-    document.querySelector('#printDetails').textContent = printer + ' · ' + paperSelect.selectedOptions[0].textContent;
-    receipt.classList.add('open');
-    try { window.print(); }
-    finally { receipt.classList.remove('open'); }
+    // Preview only. No sale, number allocation or inventory change is sent to the server.
+    const method = document.querySelector('#samplePayment').value;
+    const cash = method === 'cash';
+    const sample = cash
+      ? [['Coca-Cola 500 ml',2,3.50], ['Leche Gloria 390 g',1,4.50], ['Pan francés',10,0.30], ['Arroz Costeño 1 kg',1,5.50]]
+      : [['Inca Kola 500 ml',2,3.50], ['Huevos x 6',1,4.80], ['Papas Lay’s 40 g',1,2.50], ['Galletas Oreo',2,1.80]];
+    const items = sample.map(([productName,quantity,unitPrice]) =>
+      ({ productName, quantity, unitPrice, discount:0, lineTotal:Math.round(unitPrice*quantity*100)/100 }));
+    const total = Math.round(items.reduce((sum,item) => sum + item.lineTotal, 0)*100)/100;
+    const box = cash ? '01' : '02';
+    showReceipt({
+      id:cash?151:152, number:'P-'+box+'-TEST', cashier:'Cajero '+box, createdAtUtc:new Date().toISOString(),
+      paymentMethod:cash?1:3, cash:cash?total:0, wallet:cash?0:total, walletKind:cash?null:method,
+      change:cash?50-total:0, card:0, items, subtotal:total, total
+    }, {sample:true});
   });
 
   loadPrinters();

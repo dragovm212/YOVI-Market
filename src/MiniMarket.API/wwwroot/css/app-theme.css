@@ -544,7 +544,7 @@ body { min-width: 0; background: #f5f7fa; }
 @media print {
   @page { size: auto; margin: 3mm; }
   body { background: #fff; }
-  body > :not(#receiptOverlay) { display: none !important; }
+  body:not(:has(#rollView[open])) > :not(#receiptOverlay) { display: none !important; }
   #receiptOverlay.open {
     display: block;
     position: static;
@@ -594,7 +594,7 @@ body { min-width: 0; background: #f5f7fa; }
 .settings-actions input { flex: 1 1 130px; }
 .storage-paths { margin: 0; }
 .storage-paths dd { margin: 0; padding: 8px; border-radius: 7px; background: #f2f5fa; font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
-.settings-print { display: none; }
+
 
 @media screen and (max-width: 1020px) {
   .layout { grid-template-columns: minmax(0, 1fr); }

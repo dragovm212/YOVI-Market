@@ -116,16 +116,17 @@
  $('allow').onchange=()=>{$('ask').disabled=pending||!sent||!report?.enabled||!$('allow').checked};
  $('ask').onclick=async()=>{
    if(!sent||!$('allow').checked||pending)return;
-   pending=true;$('ask').disabled=true;$('reply').textContent='Consultando…';
+   pending=true;$('ask').disabled=true;renderAdvice($('reply'),sent.query,'Consultando a Gemini…','waiting');
+   $('reply').scrollIntoView({block:'nearest'});
    const data={...sent,consent:true};
    $('allow').checked=false;
    try{
      const response=await storeApi('insights/chat',data);
      last=response.advice||'No se recibió respuesta.';
-     $('reply').textContent=data.query+'\n\n'+last;
+     renderAdvice($('reply'),data.query,last);
      $('followBox').hidden=false;$('follow').checked=false;
-     $('reply').scrollIntoView({block:'nearest'});
-   }catch(e){$('reply').textContent=e.message}
+     $('reply').scrollIntoView({block:'start'});
+   }catch(e){renderAdvice($('reply'),data.query,e.message,'error')}
    finally{pending=false}
  };
  async function state(){

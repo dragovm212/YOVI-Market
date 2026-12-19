@@ -19,39 +19,91 @@ function printMark(m){
  const paths=symbol.innerHTML.replaceAll('#0bdecd','#000').replaceAll('#ff3c91','#000').replaceAll('stroke="white"','stroke="black"');
  return '<svg viewBox="'+symbol.getAttribute('viewBox')+'" aria-hidden="true">'+paths+'</svg>'
 }
+
 const slipPreview=document.createElement('dialog'), paper=document.createElement('div');
-slipPreview.id='rollView';slipPreview.setAttribute('aria-label','Recibo interno de venta');
-paper.id='printCopy';paper.setAttribute('aria-hidden','true');
+slipPreview.id='rollView';
+slipPreview.setAttribute('aria-labelledby','receiptTitle');
+paper.id='printCopy';
+paper.setAttribute('aria-hidden','true');
 document.body.append(slipPreview,paper);
 const page=document.createElement('style');
 document.head.append(page);
-slipPreview.innerHTML='<div class="rollTitle flex"><b>Recibo de venta</b><span id="rollSize"></span></div><div class="rollScroll"></div><div id="printWarning" hidden></div><div class="rollButtons flex"><button type="button" class="plain" id="closeReceipt">Volver</button><button type="button" class="solid" id="printReceipt">Imprimir</button></div>';
+slipPreview.innerHTML=`
+  <div class="rollTitle flex"><b id="receiptTitle">Recibo de venta</b><span id="rollSize"></span></div>
+  <div class="rollScroll"></div>
+  <div id="printWarning" hidden></div>
+  <div class="rollButtons flex"><button type="button" class="plain" id="closeReceipt">Volver</button>
+  <button type="button" class="solid" id="printReceipt">Imprimir</button></div>`;
+const scroll=slipPreview.querySelector('.rollScroll');
 function measureSlip(){
- const h=Math.ceil(paper.getBoundingClientRect().height*25.4/96)+1;
- const width=document.documentElement.dataset.paper;
- page.textContent=width==='sheet'?'@page { size:auto; margin:10mm }':'@page {size: '+(width==='58'?58:80)+'mm '+h+'mm;margin:0}';
- $('rollSize').textContent=width==='sheet'?'Hoja':(width==='58'?58:80)+' × '+h+' mm';
+  if(!paper.firstElementChild)return;
+  const height=Math.ceil(paper.firstElementChild.getBoundingClientRect().height*25.4/96)+1;
+  const width=document.documentElement.dataset.paper;
+  const roll=width==='58'?58:80;
+  page.textContent=width==='sheet'?'@page { size:auto; margin:10mm }':
+    '@page { size: '+roll+'mm '+height+'mm; margin:0 }';
+  $('rollSize').textContent=width==='sheet'?'Hoja':roll+' × '+height+' mm';
 }
 $('closeReceipt').onclick=()=>slipPreview.close();
-$('printReceipt').onclick=()=>{measureSlip();window.print()};
-slipPreview.onclose=()=>{paper.replaceChildren();page.textContent='';$('scanInput')?.focus()};
+$('printReceipt').onclick=async()=>{
+  const logo=paper.querySelector('img');
+  if(logo)await logo.decode().catch(()=>{});
+  if(!slipPreview.open)return;
+  measureSlip();
+  window.print();
+};
+slipPreview.onclose=()=>{
+  paper.replaceChildren();
+  scroll.replaceChildren();
+  page.textContent='';
+  $('scanInput')?.focus();
+};
 window.addEventListener('beforeprint',()=>{if(slipPreview.open)measureSlip()});
-window.showReceipt=s=>{
- const pair=(a,b)=>'<div class="slipPair"><span>'+a+'</span><b>'+b+'</b></div>';
- const code='V-'+String(s.id).padStart(6,'0'), box=s.number.split('-');
- let payment=s.paymentMethod===4?'<b>Pago mixto</b>':'';
- if(s.cash>0||s.paymentMethod===1)payment+=pair('Efectivo',money(s.cash))+pair('Recibido',money(s.cash+s.change))+pair('Vuelto',money(s.change));
- if(s.card>0)payment+=pair('Tarjeta',money(s.card));
- if(s.wallet>0){
-   const kind=s.walletKind;
-   payment+=kind?'<div class="slipWallet"><div class="walletLogo">'+printMark(kind==='Yape'?1:2)+'</div><div><b>Pago con '+esc(kind)+'</b>'+pair('Importe',money(s.wallet))+'</div></div>':pair('Yape / Plin',money(s.wallet));
- }
- if(s.paymentMethod===5)payment+=pair('Fiado · '+esc(s.customer),money(s.total))+'Saldo al emitir el recibo';
- const lines=s.items.map(p=>'<div class="slipGrid"><span>'+p.quantity+(p.byWeight?' kg':'')+'</span><span>'+esc(p.productName)+'</span><span>'+money(p.unitPrice).slice(3)+'</span><b>'+money(p.lineTotal+p.discount).slice(3)+'</b></div>').join('');
- const discount=s.subtotal>s.total?pair('Subtotal',money(s.subtotal))+pair('Descuento','− '+money(s.subtotal-s.total)):'';
- const stamp=new Date(s.createdAtUtc).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short',hour12:false});
- const slip='<article class="slip"><img width="120" height="96" alt="YOVI Market" src="/yovi-logo.png"><h3>'+(s.cancelledAtUtc?'VENTA ANULADA':'RECIBO INTERNO DE VENTA')+'</h3><div class="slipNumber">'+code+'</div><section class="slipMeta">'+pair(stamp,'CAJA '+esc(box.length>=3?box[1]:'LOCAL'))+pair('Atendió',esc(s.cashier||'Local'))+'</section><div class="slipGrid slipTitles"><b>CANT.</b><b>PRODUCTO</b><b>P.UNIT</b><b>IMP.</b></div><div class="slipLines">'+lines+discount+'</div><div class="slipTotal">'+pair('TOTAL',money(s.total))+'</div><section class="slipPay">'+payment+'</section><footer><h3>¡Gracias por tu compra!</h3>'+receiptCode(code)+'<div>'+code+'</div><div class="sample">SIN VALOR TRIBUTARIO</div><b>YOVI MARKET</b></footer></article>';
- paper.innerHTML=slip;slipPreview.querySelector('.rollScroll').innerHTML=slip;
- slipPreview.showModal();measureSlip();
+const pair=(a,b)=>'<div class="slipPair"><span>'+a+'</span><b>'+b+'</b></div>';
+function paymentBlock(s){
+  let html=s.paymentMethod===4?'<b>Pago mixto</b>':'';
+  if(s.cash>0||s.paymentMethod===1){
+    html+=s.paymentMethod===1?'<b>Pago en efectivo</b>':pair('Efectivo',money(s.cash));
+    html+=pair('Recibido',money(s.cash+s.change))+pair('Vuelto',money(s.change));
+  }
+  if(s.card>0)html+=pair('Tarjeta',money(s.card));
+  if(s.wallet>0){
+    const kind=s.walletKind;
+    html+=kind?'<div class="slipWallet"><div class="walletLogo">'+printMark(kind==='Yape'?1:2)+
+      '</div><div><b>Pago con '+esc(kind)+'</b>'+pair('Importe',money(s.wallet))+'</div></div>':
+      pair('Yape / Plin',money(s.wallet));
+  }
+  if(s.paymentMethod===5)html+=pair('Fiado · '+esc(s.customer),money(s.total))+'Saldo al emitir el recibo';
+  return html;
+}
+window.showReceipt=(s,{sample=false}={})=>{
+  const code=(sample?'P-':'V-')+String(s.id).padStart(6,'0');
+  const parts=s.number.split('-');
+  const station=parts.length>=3?parts[1]:'LOCAL';
+  const lines=s.items.map(p=>`<div class="slipGrid"><span>${p.quantity}${p.byWeight?' kg':''}</span>
+    <span>${esc(p.productName)}</span><span>${money(p.unitPrice).slice(3)}</span>
+    <b>${money(p.lineTotal+(p.discount||0)).slice(3)}</b></div>`).join('');
+  const discount=s.subtotal>s.total?pair('Subtotal',money(s.subtotal))+pair('Descuento','− '+money(s.subtotal-s.total)):'';
+  const date=new Date(s.createdAtUtc);
+  const stamp=date.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric'})+
+    ' &nbsp; '+date.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const slip=`<article class="slip">
+    <img width="120" height="96" alt="YOVI Market" src="/yovi-logo.png">
+    <h3>${s.cancelledAtUtc?'VENTA ANULADA':'RECIBO INTERNO DE VENTA'}</h3>
+    <div class="slipNumber">${code}</div>
+    <section class="slipMeta">${pair(stamp,'CAJA '+esc(station))}${pair('Atendió',esc(s.cashier||'Local'))}</section>
+    <div class="slipGrid slipTitles"><b>CANT.</b><b>PRODUCTO</b><b>P.UNIT</b><b>IMP.</b></div>
+    <div class="slipLines">${lines}${discount}</div>
+    <div class="slipTotal">${pair('TOTAL',money(s.total))}</div>
+    <section class="slipPay">${paymentBlock(s)}</section>
+    <footer><h3>¡Gracias por tu compra!</h3>${receiptCode(code)}<div>${code}</div></footer>
+  </article>`;
+  $('receiptTitle').textContent=sample?'Prueba de impresión':'Recibo de venta';
+  $('printReceipt').textContent=sample?'Imprimir prueba':'Imprimir';
+  scroll.innerHTML=slip;
+  paper.replaceChildren(scroll.firstElementChild.cloneNode(true));
+  slipPreview.showModal();
+  scroll.scrollTop=0;
+  measureSlip();
 };
 })();
