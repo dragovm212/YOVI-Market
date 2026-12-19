@@ -1,0 +1,25 @@
+.countGrid{display:grid;grid-template-columns:minmax(280px,30%) minmax(0,1fr);gap:18px;align-items:start}
+.countPage .paper,#approve{display:grid;gap:14px;min-width:0;padding:clamp(14px,1.5vw,26px)}
+.countPage p,#approve p{color:var(--muted);font-size:14px;line-height:1.55}
+.countPage label{display:grid;gap:5px;font-weight:600;font-size:13px;min-width:0}
+.countPage :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;padding:10px;border-radius:9px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);font:400 14px/1.35 'Segoe UI',sans-serif}
+#note{resize:vertical}.photoBox{border-radius:13px;border:1.5px dashed #7fb899;background:var(--mint);padding:13px;display:grid;gap:9px;min-width:0}
+#photoLabel{color:var(--green);cursor:pointer;font-size:15px}
+#picture{display:block;max-width:100%;max-height:44vh;object-fit:contain;margin:auto}
+.cloud,.finish{border-top:1px solid var(--rule);padding-top:15px;display:grid;gap:9px}
+.cloud p{font-size:13px}.cloud a{color:var(--green);font-weight:600}.countPage .consent{display:flex;align-items:center;gap:9px}
+#draft{min-height:220px;display:grid;gap:12px;align-content:start}
+#draft:empty:before{content:'Aquí aparecerán los artículos. Puedes usar una foto, escribir una lista o añadir una fila manualmente.';padding:70px 20%;border-radius:14px;background:var(--bg);text-align:center;color:var(--muted)}
+.countRow{padding:13px;background:var(--bg);border-radius:13px;display:grid;gap:10px}
+.countRow .desc{overflow-wrap:anywhere;font-size:14px;flex:1}.countRow .desc small{color:var(--muted)}
+.lineFields{display:grid;grid-template-columns:minmax(140px,1fr) minmax(78px,14%) 85px;gap:10px;align-items:end}
+.newFields{display:grid;grid-template-columns:repeat(3,minmax(70px,1fr));gap:10px}
+.countRow output{font-weight:650;font-size:14px;color:var(--green)}
+.countRow .warn,#status.warn{color:#c56613}
+.finish{position:sticky;bottom:0;background:var(--paper);padding-bottom:6px}
+#status{font-weight:600;color:var(--green)}
+#approve{background:var(--paper);color:var(--ink);border:none;border-radius:18px;width:min(510px,95vw);max-height:90vh}
+#approve:not([open]){display:none}#approve::backdrop{background:#13283377}
+#changes{overflow:auto;max-height:50vh}#changes p{padding-block:7px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+@media(max-width:880px){.countGrid{grid-template-columns:1fr}.lineFields{grid-template-columns:minmax(100px,1fr) 85px 70px}}
+@media(max-width:500px){.lineFields,.newFields{grid-template-columns:1fr 1fr}.lineFields label:first-child{grid-column:span 2}.countPage button{font-size:12px;padding-inline:8px}.countPage h2{font-size:17px}}

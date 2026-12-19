@@ -32,6 +32,7 @@ public static class MiniMarketHost
         await storage.InitializeAsync();
         var connectionString = storage.ConnectionString;
         builder.Services.AddSingleton(storage);
+        builder.Services.AddSingleton<GeminiClient>();
         builder.Services.AddDbContext<MiniMarketDbContext>(options => options.UseSqlite(connectionString));
         builder.Services.AddScoped<IProductRepository, SqliteProductRepository>();
         builder.Services.AddScoped<ProductService>();
@@ -132,6 +133,8 @@ public static class MiniMarketHost
         app.MapStorageEndpoints();
         app.MapStoreOperations();
         app.MapInsights();
+        app.MapGemini();
+        app.MapInventoryCounts();
         app.MapGet("/api/expenses/period", GetExpensesByPeriod);
         app.MapPost("/api/expenses", CreateExpense);
         app.MapGet("/api/reports/expenses.xlsx", ExportExpensesReport);

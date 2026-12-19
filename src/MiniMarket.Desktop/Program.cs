@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 using MiniMarket.API;
 using WindowsApplication = System.Windows.Forms.Application;
@@ -89,6 +90,7 @@ internal static class Program
             var certificate = network.Options.Role == "principal" ? network.LoadCertificate() : null;
             app = await MiniMarketHost.CreateAsync(options, builder =>
             {
+                builder.Services.AddSingleton<IGeminiVault>(new WindowsGeminiVault(dataDirectory));
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
                     kestrel.Listen(System.Net.IPAddress.Loopback, Address.Port);

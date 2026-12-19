@@ -1,11 +1,11 @@
-# YOVI Market 2.1.0
+# YOVI Market 2.2.0
 
 [Descargar el instalador de Windows x64](https://github.com/dragovm212/YOVI-Market/releases/latest) · [Requisitos de Windows](Instalar-Requisitos-YOVI-Market.cmd)
 
 ### Actualizar las cajas
 
 1. En la PC principal, crea un respaldo en **Configuración → Base de datos y respaldos**. Termina los cobros y sal de YOVI Market en ambas computadoras.
-2. Instala `YOVI-Market-2.1.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
+2. Instala `YOVI-Market-2.2.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
 3. Abre primero la principal y comprueba el inventario y las ventas anteriores. El programa genera una copia previa a la migración junto a la base de datos. Abre la otra caja y verifica que muestre el mismo catálogo.
 4. Las versiones deben coincidir entre cajas. El instalador lleva .NET 10 y, si falta WebView2, descarga su instalador desde Microsoft. En ese caso se necesita internet.
 
@@ -23,11 +23,22 @@
 - En **Fiado**, identifica al cliente. En **Gestión de tienda → Fiados** registra los abonos de efectivo por venta. Los reportes incluyen la venta original una sola vez. Una venta con abonos registrados queda protegida contra anulación.
 - **Gestión de tienda → Compras** suma al stock y adopta el nuevo costo unitario. El historial de precios registra los cambios del precio base. En **Reportes** consulta el día, la semana o el mes y los importes vendidos por producto.
 
-### YOVI IA
+### Inventario y asistente de compras
 
-El resumen del administrador funciona sin internet. Usa hasta 28 días completos para calcular la rotación y estima la compra según el plazo de entrega y el mínimo de cada producto. Con menos de siete días transcurridos desde la primera venta del periodo, solo sugiere recuperar el mínimo. Las consultas locales reconocen ventas, margen, horarios, reposición y promociones.
+En la PC principal, entra como administrador en **YOVI IA**. El panel muestra los agotados, los que necesitan reposición, los que alcanzan para el plazo seleccionado, los que no tienen suficientes datos para una proyección, los que no tuvieron salida y los que requieren revisar el vencimiento. Las alertas de rotación y fecha pueden coincidir con otros grupos.
 
-Gemini es opcional. Revisa primero el plan y los límites de tu cuenta en Google AI Studio. En Windows, agrega la variable de usuario `YOVI_GEMINI_API_KEY` en la PC principal y reinicia la aplicación. No publiques tu clave. Antes de cada consulta revisa y autoriza el envío de las tendencias que se muestran. Google puede usar los datos del plan gratuito para mejorar sus productos. El texto libre, los importes y los nombres se quedan en tu equipo. La respuesta es orientativa y no modifica precios ni inventarios.
+Ajusta los días que demora tu proveedor. El cálculo toma hasta 28 días completos de ventas sin anulaciones. Con menos de siete días de historial para un producto solo se utiliza su mínimo. Si no se registró el mínimo ni hay ventas, un producto agotado se marca para revisión sin inventar una cantidad de compra. Comprueba faltantes anteriores, pedidos en tránsito y cambios de temporada.
+
+1. Pulsa **Inventariar** en YOVI IA o Inventario. Escoge ingreso para **sumar** una factura o conteo físico para **reemplazar** el stock con lo contado.
+2. Selecciona una foto JPG, PNG o WebP. Recorta los datos del proveedor y revisa lo que se enviará a Google. También puedes escribir una cantidad y el producto por línea, por ejemplo `6 Agua mineral` o `1,5 kg Arroz`. La lectura de listas en ese formato funciona sin internet.
+3. Revisa las presentaciones, cantidades, unidades y códigos. Si falta un artículo en el catálogo selecciona **Crear producto** y revisa costo, precio de venta y mínimo. El ingreso no cambia precios ni costos existentes, no crea gastos y no registra cuentas por pagar. Evita registrar dos veces una factura.
+4. Pulsa **Revisar y guardar**. Comprueba el stock anterior y el nuevo antes de confirmar. Si otra caja cambió las existencias se rechaza el lote completo.
+
+### Activar Gemini en Windows
+
+En [Google AI Studio](https://aistudio.google.com/apikey), crea una clave y revisa el plan y la cuota de tu proyecto. En la PC principal abre **YOVI IA → Configurar Gemini**, pega la clave, pulsa **Guardar clave** y después **Probar conexión**. Se protege con el perfil de Windows. La variable de entorno `YOVI_GEMINI_API_KEY` continúa disponible como alternativa. No compartas la clave.
+
+El análisis local, las alertas y la carga manual no requieren Gemini. La lectura en la nube envía la imagen recortada o el texto que se autorice. Para el chat, revisa el resumen de hasta 35 productos y la pregunta antes de enviarlos. Puedes incluir la respuesta anterior. Oculta nombres personales, documentos, información financiera y datos privados. Google puede usar el contenido del plan gratuito para mejorar sus servicios. La IA no puede ejecutar compras ni modificar la base.
 
 ### Conexión y actualizaciones
 
@@ -35,7 +46,7 @@ Si cambia la IP de la PC principal, la caja intenta encontrarla por el nombre de
 
 Si se corta la red al cobrar, usa **Confirmar operación pendiente**. Se conserva el identificador original para evitar repetir un cobro. La PC principal debe estar disponible para confirmar ventas.
 
-En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.1.1`, adjunta `YOVI-Market-2.1.1-Setup.exe` y genera el archivo con el argumento `-Version 2.1.1`.
+En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.2.1`, adjunta `YOVI-Market-2.2.1-Setup.exe` y genera el archivo con el argumento `-Version 2.2.1`.
 
 ## Desarrollo
 
@@ -74,10 +85,10 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 Instala [Inno Setup](https://jrsoftware.org/isdl.php) y ejecuta este comando desde la raíz.
 
 ```powershell
-pwsh -File installer/build.ps1 -Version 2.1.0
+pwsh -File installer/build.ps1 -Version 2.2.0
 ```
 
-El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.1.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.2.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
 
 Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Puedes incluir un instalador de WebView2 firmado por Microsoft con `-WebViewInstaller`. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 

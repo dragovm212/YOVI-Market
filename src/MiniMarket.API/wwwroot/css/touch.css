@@ -238,3 +238,29 @@ button[data-action]>*{pointer-events:none}
 .advice pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 Consolas,monospace}
 #gemini>*{margin-top:10px}#reply{white-space:pre-wrap}
 @media(max-width:900px){.analysisGrid{grid-template-columns:1fr}}
+
+.advice .countAccess{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.countAccess h2{margin-bottom:6px}.countAccess p{max-width:75ch}
+#setup>*+*{margin-top:12px}
+#setup summary{font-size:17px}#apiStatus{font-weight:500;color:var(--muted)}
+#saveKey,.keyActions{display:flex;gap:10px;flex-wrap:wrap}#apiSecret{flex:1;min-width:200px}
+#keyMessage{font-weight:600;color:var(--green)}
+
+#checks{display:grid;gap:10px;grid-template-columns:repeat(6,1fr)}
+#checks button.paper{padding:15px 18px;gap:3px;text-align:left;color:var(--muted);font-weight:600;font-size:14px}
+#checks b{font-size:28px;line-height:1.1;color:var(--green)}
+#checks button:is([data-state=out],[data-state=expiry]) b{color:#df524a}
+#checks button:is([data-state=low],[data-state=slow]) b{color:#ce8414}
+#checks button[data-state=unknown] b{color:var(--muted)}
+#checks button[aria-pressed=true]{box-shadow:0 0 0 2px var(--green)}
+#ideas{display:flex;gap:6px;flex-wrap:wrap}#ideas button{font-size:13px}
+#plans small{display:block;font-weight:500;color:var(--muted)}
+#answer,#reply,#preview{max-height:310px;overflow:auto;overflow-wrap:anywhere}
+#reply{white-space:pre-wrap;line-height:1.55}#reply:not(:empty){padding:15px;background:var(--bg);border-radius:12px}
+#gemini label{display:block}#setup{display:block}
+#dataDetails{padding:10px 0}#lookup{width:100%}
+@media(max-width:960px){#checks{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:540px){#checks{grid-template-columns:repeat(2,1fr)}}
+
+#priority{border-left:5px solid var(--green);padding:16px 22px;gap:6px}
+#todayAdvice{font-size:15px;white-space:pre-line;line-height:1.6;overflow-wrap:anywhere}

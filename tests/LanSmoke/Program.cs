@@ -18,6 +18,8 @@ using var log = new DesktopErrorLog(folder);
 var options = new WebApplicationOptions { ContentRootPath = folder, Args = [] };
 var server = await MiniMarketHost.CreateAsync(options, builder =>
 {
+    builder.Services.AddSingleton<IGeminiVault>(new WindowsGeminiVault(primaryFolder));
+    builder.Services.AddSingleton(new HttpClient(new SimulatedGemini()));
     builder.WebHost.ConfigureKestrel(kestrel =>
     {
         kestrel.Listen(IPAddress.Loopback, 0);
@@ -94,6 +96,19 @@ foreach (var terminal in new[] { firstClient, secondClient })
     Require(login.IsSuccessStatusCode, "Acceso de caja");
     terminal.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").First().Split(';')[0]);
 }
+var sampleKey = Guid.NewGuid().ToString("N");
+Require((await admin.PostAsJsonAsync("/api/gemini/key", new { key=sampleKey })).IsSuccessStatusCode,"Guardar clave protegida");
+var vault = new WindowsGeminiVault(primaryFolder);
+Require(vault.Read() == sampleKey && !File.ReadAllText(Path.Combine(primaryFolder,"gemini.bin")).Contains(sampleKey), "Clave protegida");
+Require(!(await admin.GetStringAsync("/api/gemini")).Contains(sampleKey),"No devolver clave");
+Require((await admin.PostAsJsonAsync("/api/gemini/test", new { })).IsSuccessStatusCode, "Prueba de conexión simulada");
+var photo = Convert.ToBase64String(new byte[] { 255, 216, 255, 217 });
+var parsed = await admin.PostAsJsonAsync("/api/inventory/read", new { photo, consent=true });
+Require(parsed.IsSuccessStatusCode && (await parsed.Content.ReadAsStringAsync()).Contains("Mineral"), "Transcripción simulada");
+Require((await admin.GetFromJsonAsync<JsonElement>("/api/products")).GetArrayLength()==0,"Leer no modifica el inventario");
+var answer = await admin.PostAsJsonAsync("/api/insights/chat", new { query="¿Qué me falta?",data="Agua, mínimo 5, quedan 2",consent=true });
+Require(answer.IsSuccessStatusCode && (await answer.Content.ReadAsStringAsync()).Contains("reponer"),"Análisis simulado");
+Require((await admin.PostAsJsonAsync("/api/gemini/key", new { remove=true })).IsSuccessStatusCode && vault.Read() == null, "Quitar clave");
 var seed = await admin.PostAsJsonAsync("/api/products", new { name = "Agua", salePrice = 5, purchaseCost = 2, stock = 1 });
 Require(seed.StatusCode == HttpStatusCode.Created, "Creación de producto");
 var product = await seed.Content.ReadFromJsonAsync<JsonElement>();
@@ -109,9 +124,15 @@ var catalog = await secondClient.GetFromJsonAsync<JsonElement>("/api/products");
 Require(catalog[0].GetProperty("stock").GetInt32() == 0, "La otra caja ve stock cero");
 
 var register = new MarketNetwork(registerFolder, registerFolder);
-using var local = new HttpClient { BaseAddress = MiniMarket.Desktop.Program.Address };
+// Keep the production host header while testing on an isolated local TCP port.
+using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+listener.Start();
+var testPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+listener.Stop();
+using var local = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{testPort}/") };
+local.DefaultRequestHeaders.Host = MiniMarket.Desktop.Program.Address.Authority;
 local.DefaultRequestHeaders.Add("Cookie", MiniMarket.Desktop.Program.SessionCookie + "=" + session);
-await using (var unpaired = NetworkHost.CreateRegister(options, register, session, log))
+await using (var unpaired = NetworkHost.CreateRegister(options, register, session, log, testPort))
 {
     await unpaired.StartAsync();
     Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.ServiceUnavailable,
@@ -123,7 +144,7 @@ await using (var unpaired = NetworkHost.CreateRegister(options, register, sessio
 }
 register = new MarketNetwork(registerFolder, registerFolder);
 Require(register.Options.Station is not null && register.Options.Fingerprint == fingerprint, "Configuración persistida");
-await using var proxy = NetworkHost.CreateRegister(options, register, session, log);
+await using var proxy = NetworkHost.CreateRegister(options, register, session, log, testPort);
 await proxy.StartAsync();
 Require((await local.PostAsync("/api/session/login", JsonBody(account))).IsSuccessStatusCode, "Inicio de sesión en el proxy");
 Require((await local.GetAsync("/api/products")).IsSuccessStatusCode, "Proxy de caja");
@@ -168,3 +189,19 @@ static void Require(bool condition, string scenario)
 }
 
 
+
+internal sealed class SimulatedGemini : HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+    {
+        if (!request.Headers.Contains("x-goog-api-key") || request.RequestUri?.Host != "generativelanguage.googleapis.com")
+            return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        var body = await request.Content!.ReadAsStringAsync(cancel);
+        string text = body.Contains("inlineData") && body.Contains("responseSchema")
+            ? """[{"name":"Agua Mineral","quantity":5,"unit":"und","unitCost":1,"code":null}]"""
+            : body.Contains("mínimo 5") || body.Contains("Agua") ? "Conviene reponer tres unidades." : "OK";
+        return new HttpResponseMessage(HttpStatusCode.OK) {
+            Content = JsonContent.Create(new { candidates=new[] { new { content=new { parts=new[] {new { text }} } } } })
+        };
+    }
+}

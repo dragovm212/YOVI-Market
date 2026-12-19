@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YOVI Market · Inventario asistido</title><script src="/js/appearance.js"></script>
+<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/stockroom.css"></head><body>
+<div id="app">
+<header class="top">
+<div class="headlogo"><div class="logo" role="img" aria-label="YOVI Market"></div></div>
+<nav id="navigation"></nav>
+<div class="topEnd flex">
+<details id="more"><summary>Más ▾</summary><div>
+<a href="/">Productos</a><a href="/inventory.html">Inventario</a><a href="/store.html">Gestión de tienda</a><a href="/expenses.html">Gastos</a><a href="/reports.html">Reportes</a><a href="/settings.html">Configuración</a>
+<label>Tema <select id="appearanceMode"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div></details>
+<span id="station" class="pos-local"></span>
+<span class="clock"></span><span class="separator"></span>
+<span class="identity flex"><span class="avatar"></span><b id="username"></b></span>
+<button class="iconbtn" id="lock" title="Bloquear caja" aria-label="Bloquear caja" data-icon="lock"></button>
+</div>
+</header>
+<main class="stats countPage">
+<div class="statHead flex"><h1>Inventario asistido</h1><div class="spacer"></div><button id="back" class="plain">Volver al inventario</button></div>
+<div class="countGrid">
+<section class="paper source"><h2>1. Agrega la mercadería</h2>
+<label>Tipo de registro<select id="mode"><option value="delivery">Factura o ingreso · sumar al stock</option><option value="count">Conteo físico · corregir el stock</option></select></label>
+<p id="meaning"></p>
+<div class="photoBox"><label for="upload" id="photoLabel">Seleccionar foto de factura o lista</label>
+<input type="file" id="upload" accept="image/jpeg,image/png,image/webp">
+<canvas id="picture" hidden></canvas>
+<div id="crop" hidden><label>Recortar arriba<input type="range" id="cutTop" min="0" max="85" value="0"></label>
+<label>Recortar abajo<input type="range" id="cutBottom" min="0" max="85" value="0"></label>
+<button class="plain" id="clearPhoto">Quitar foto</button></div></div>
+<label id="noteLabel">O escribe una lista, un producto por línea<textarea id="note" rows="4" maxlength="6000" placeholder="12 Leche Gloria 390 g&#10;2,5 kg Arroz a granel&#10;6 Agua mineral 500 ml"></textarea></label>
+<button class="plain" id="local">Leer lista sin internet</button>
+<div class="cloud"><b>Lectura con Gemini</b>
+<p id="cloudState"></p><a href="/assistant.html#setup">Configurar Gemini</a>
+<p>Recorta la foto para mostrar solo los artículos. Oculta RUC, nombres, direcciones y datos bancarios. Google puede usar contenido del plan gratuito para mejorar sus productos.</p>
+<label class="consent"><input type="checkbox" id="send"> Autorizo enviar a Google la foto visible o la lista.</label>
+<button class="solid" id="read" disabled>Leer con Gemini</button></div>
+</section>
+<section class="paper review"><div class="flex"><h2>2. Revisa los productos</h2><div class="spacer"></div><button class="plain" id="add">＋ Fila</button></div>
+<p>Verifica las cantidades y presentaciones. Para productos nuevos, indica el precio de venta. Se mantienen los precios y costos de los productos existentes.</p>
+<div id="draft"></div>
+<div class="finish">
+<p id="status" role="status"></p><div class="flex"><button class="plain" id="reload">Actualizar stock</button><div class="spacer"></div><button class="solid" id="save" disabled>Revisar y guardar</button></div></div>
+</section></div></main></div>
+<dialog id="approve"><h2>Confirma el registro</h2><p id="approvalSummary"></p><div id="changes"></div><div class="flex"><button class="plain" id="cancel">Volver a revisar</button><button class="solid" id="confirm">Confirmar y guardar</button></div></dialog>
+<script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script>
+<script src="/js/count.js"></script></body></html>

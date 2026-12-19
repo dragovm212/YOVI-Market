@@ -83,10 +83,10 @@ internal static class NetworkHost
     private static bool IsRegisterRoute(HttpRequest request) => StoreAccess.RegisterRoute(request);
 
     public static WebApplication CreateRegister(WebApplicationOptions options, MarketNetwork network,
-        string session, DesktopErrorLog log)
+        string session, DesktopErrorLog log, int? loopbackPort = null)
     {
         var builder = WebApplication.CreateBuilder(options);
-        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, Program.Address.Port));
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, loopbackPort ?? Program.Address.Port));
         builder.Logging.ClearProviders();
         builder.Logging.AddProvider(log);
         if (network.Options is { Address: { } address, Fingerprint: { } fingerprint, Token: { } token })

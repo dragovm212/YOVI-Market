@@ -75,6 +75,23 @@ try {
     $unit = Invoke-Store products @{name='Galletas';stock=5;salePrice=3}
     $null = Invoke-Store sales @{items=@(@{productId=$unit.id;quantity=0.5});paymentMethod=1;amountReceived=4} 400
     $null = Invoke-WebRequest "$base/api/reports/sales.xlsx" -WebSession $session -OutFile "$folder/ventas.xlsx"
+    $null = Invoke-Store 'inventory/read' @{text='6 Agua';consent=$false} 400
+    $null = Invoke-Store 'insights/chat' @{query='¿Qué falta?';data='Stock';consent=$false} 400
+    $new = @{productId=0;previous=0;counted=3;byWeight=$false;create=@{name='Agua mineral 600 ml';code='555';price=2;cost=1;minimum=5;category='Bebidas'}}
+    $old = @{productId=$unit.id;previous=4;counted=2;byWeight=$false}
+    $batch = @{lines=@($new,$old);confirmed=$true;delivery=$true}
+    $null = Invoke-Store 'inventory/count' $batch 409
+    if ((Invoke-Store products).Count -ne 2) { throw 'No se revirtió el lote con stock desactualizado.' }
+    $old.previous=5
+    $commit = Invoke-Store 'inventory/count' $batch
+    if ($commit.created -ne 1 -or $commit.updated -ne 1 -or (Invoke-Store "products/$($unit.id)").stock -ne 7) { throw 'Ingreso incorrecto.' }
+    $null = Invoke-Store 'inventory/count' $batch 409
+    $batch.lines=@(@{productId=$unit.id;previous=7;counted=4;byWeight=$false})
+    $batch.delivery=$false
+    $null = Invoke-Store 'inventory/count' $batch
+    if ((Invoke-Store "products/$($unit.id)").stock -ne 4) {throw 'Conteo incorrecto.'}
+    $low = (Invoke-Store 'insights?lead=4').plans | Where-Object code -eq '555'
+    if ($low.status -ne 'low' -or $low.order -ne 2) {throw 'Reposición incorrecta.'}
     $null = Invoke-Store operators $clerk
     $null = Invoke-Store 'session/logout' @{}
     $null = Invoke-Store 'session/login' $clerk
@@ -83,13 +100,16 @@ try {
     $null = Invoke-Store 'session/logout' @{}
     $clerk.password=$newPin
     $null = Invoke-Store 'session/login' $clerk
+    $null = Invoke-Store 'inventory/count' $batch 403
+    $null = Invoke-Store 'gemini' $null 403
+    $null = Invoke-Store 'insights/chat' @{} 403
     $null = Invoke-Store 'statistics' $null 403
     $null = Invoke-Store 'insights' $null 403
     $null = Invoke-Store 'reports/summary' $null 403
     $null = Invoke-Store products $data 403
     if ((Invoke-Store products)[0].purchaseCost -ne 0) { throw 'El cajero recibió el costo.' }
     $null = Invoke-Store sales @{items=@(@{productId=$unit.id;quantity=1});paymentMethod=1;amountReceived=4} 201
-    Write-Output 'OK: kg, mixtos, reintentos, promociones, anulaciones, fiados, turnos, compras, Excel y permisos.'
+    Write-Output 'OK: inventario asistido, conteo, conflictos, reposición, kg, mixtos, reintentos, promociones, anulaciones, fiados, turnos, compras, Excel y permisos.'
 }
 finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
