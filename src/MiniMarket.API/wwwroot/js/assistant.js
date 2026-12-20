@@ -1,14 +1,35 @@
 (async()=>{
  const $=id=>document.getElementById(id),{escapeHtml:esc,money}=marketFormat;
+ if(location.hash==='#setup'){location.replace('/settings.html#gemini');return}
  const session=await storeSession;
- if(!session || session.cashier)return;
- const setting='summary.'+session.name;
- $('onEntry').checked=marketPreferences.get(setting,'0')==='1';
- $('onEntry').onchange=()=>marketPreferences.set(setting,$('onEntry').checked?'1':'0');
- let report,seq=0,filter='all',sent=null,last='',pending=false;
+ if(!session||session.cashier)return;
+ const policy=cloudPreference(session);
+ let report,seq=0,filter='all',busy=false,last=null,history=[],manual=false;
+ const ai=$('engine').querySelector('[value=gemini]');
+ function choose(){
+   const mode=policy.read();
+   ai.disabled=!report?.enabled||mode==='local';
+   if(!manual||ai.disabled)$('engine').value=ai.disabled?'local':'gemini';
+   $('availability').textContent=!report?.enabled?'Configurar Gemini':mode==='local'?'Solo análisis local':'Gemini configurado';
+   $('availability').dataset.ready=String(!ai.disabled);
+   $('policyNote').textContent=$('engine').value==='local'?'Se analiza en esta PC.':
+     mode==='always'?'Al preguntar se envía el resumen de la tienda a Google. Permiso guardado.':
+       'Podrás revisar los datos antes de enviarlos a Google.';
+ }
+ function page(){
+   const selected=['resumen','reposicion'].includes(location.hash.slice(1))?location.hash.slice(1):'consultas';
+   for(const a of document.querySelectorAll('.aiTabs a')){
+     const id=a.hash.slice(1);$(id).hidden=id!==selected;
+     if(id===selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+   }
+   scrollTo(0,0);
+ }
+ addEventListener('hashchange',page);page();
+ addEventListener('storage',()=>{manual=false;choose()});
+ $('engine').onchange=()=>{manual=true;choose()};
  const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const labels={out:'Agotados',low:'Por reponer',ok:'Alcanza',unknown:'Sin proyección',slow:'Sin salida',expiry:'Revisar fechas'};
- const unit=p=>p.byWeight?' kg':' und.';
+ const unit=p=>p.byWeight?' kg':' und';
  const flag=p=>p.expiresIn!==null&&p.expiresIn<=14&&p.stock>0;
  const slow=p=>p.history>=7&&!p.sold&&!p.soldToday&&p.stock>0;
  const allowed=(p,key)=>key==='all'||p.status===key||key==='slow'&&slow(p)||key==='expiry'&&flag(p);
@@ -27,138 +48,168 @@
    if(missing.some(p=>!p.order))next.push('Define el stock mínimo de los agotados sin historial para calcular cuánto pedir.');
    if(!next.length && r.plans.length)next.push('No hay pedidos sugeridos con los mínimos actuales. Para estimar la demanda se necesita historial de ventas.');
    $('todayAdvice').textContent=next.join('\n')||'Empieza registrando una factura o lista. Define un mínimo para recibir alertas incluso antes de tu primera venta.';
-   $('checks').innerHTML=Object.entries(labels).map(([key,title])=>'<button class="paper" data-state="'+key+'" aria-pressed="'+(filter===key)+'"><b>'+r.plans.filter(p=>allowed(p,key)).length+'</b>'+title+'</button>').join('');
-   $('title').textContent=labels[filter]||'Reposición sugerida';
+   $('checks').innerHTML=Object.entries({all:'Todos',...labels}).map(([key,title])=>'<button data-state="'+key+'" aria-pressed="'+(filter===key)+'">'+title+'<b>'+r.plans.filter(p=>allowed(p,key)).length+'</b></button>').join('');
+
    const subset=r.plans.filter(p=>allowed(p,filter)&&matches(p,normalize($('lookup').value)));
-   $('plans').innerHTML=subset.map(p=>'<tr><td><b>'+esc(p.name)+'</b><small>'+esc(desc(p)+(slow(p)?' · Sin salida':'')+(flag(p)?' · '+dateNote(p):''))+'</small></td><td>'+p.stock+unit(p)+'</td><td>'+p.minimumStock+'</td><td>'+p.sold+'</td><td>'+(p.cover===null?'—':p.cover+' días')+'</td><td><b>'+(p.order||'—')+'</b></td></tr>').join('')||'<tr><td colspan="6">'+(r.plans.length?'No hay coincidencias con el filtro.':'Agrega productos desde Inventariar para ver el análisis.')+'</td></tr>';
+   $('plans').innerHTML=subset.map(p=>'<tr><td><b>'+esc(p.name)+'</b><small>'+esc(desc(p)+(slow(p)?' · Sin salida':'')+(flag(p)?' · '+dateNote(p):''))+'</small></td><td>'+p.stock+unit(p)+'</td><td>'+p.minimumStock+'</td><td>'+p.soldToday+'</td><td>'+p.sold+'</td><td>'+(p.cover===null?'—':p.cover+' días')+'</td><td><b>'+(p.order||'—')+'</b></td></tr>').join('')||'<tr><td colspan="7">'+(r.plans.length?'No hay coincidencias con el filtro.':'Agrega productos desde Inventariar para ver el análisis.')+'</td></tr>';
  }
+
  $('checks').onclick=e=>{
    const b=e.target.closest('[data-state]');if(!b)return;
-   filter=filter===b.dataset.state?'all':b.dataset.state;
-   $('lookup').value='';table();interpret();
+   filter=b.dataset.state;$('lookup').value='';table();
  };
- function interpret(){
-   if(!report)return;
-   const r=report,all=r.plans;
-   let q=$('question').value.trim()||'¿Qué debo revisar hoy en el minimarket?';
-   const query=normalize(q),lead=Number($('lead').value);
-   const sales='Hoy '+money(r.value)+'. Ayer a la misma hora '+money(r.prior)+'. '+(r.prior?'Variación '+((r.value/r.prior-1)*100).toFixed(1)+' %.':'Falta una base para comparar.');
-   const hours=r.peak===null?'Aún no hay días completos con ventas.':'Mayor número de ventas entre las '+r.peak+':00 y las '+(r.peak+1)+':00.';
-   const margin=r.margin===null?'Sin datos para el margen.':'Margen bruto estimado de '+r.margin+' % antes de gastos.';
-   $('summary').textContent=sales+' '+hours+' '+margin;
-   const find=query.split(/[^a-z0-9]+/).filter(t=>t.length>=3&&!['que','con','los','las','tengo','hay','cuanto','para','del','una','tiene','por','mis','como','puedo','cual','debo','vender','comprar','productos','falta','producto','stock','estan','esta'].includes(t));
-   let named=all.filter(p=>find.some(t=>t===normalize(p.code)||normalize(p.name+' '+(p.category||'')).split(/[^a-z0-9]+/).includes(t)));
-   if(named.length){
-     const score=p=>find.filter(t=>matches(p,t)).length;
-     const max=Math.max(...named.map(score));named=named.filter(p=>score(p)===max);
-   }
-   const topic=/venc|caduc|expir/.test(query)?'expiry':/no se vende|no se muev|lento|rotacion|sin salida|promo|sobr/.test(query)?'slow':
-     /no falta|alcanza|suficiente|no compr/.test(query)?'ok':/agotad/.test(query)?'out':/falt|compr|pedir|repon|priori/.test(query)?'buy':
-     /margen|utilidad|gananc/.test(query)?'margin':/hora|turno/.test(query)?'hour':/venta|vendi/.test(query)?'sales':'all';
-   const term=normalize($('lookup').value);
-   let rows=named.length?named:all.filter(p=>term?matches(p,term):topic==='buy'?['low','out'].includes(p.status):labels[topic]?allowed(p,topic):allowed(p,filter));
-   const totals=Object.entries(labels).map(([k,v])=>v+' '+all.filter(p=>allowed(p,k)).length).join(' · ');
-   function reason(p){
-     const u=unit(p);
-     let line=p.name+' · '+p.stock+u+' en stock, mínimo '+p.minimumStock+u+'. ';
-     if(flag(p))line+=dateNote(p)+'. '+(p.expiresIn<0?'Separa el lote y revisa las existencias. ':'Revisa el lote antes de comprar. ');
-     if(p.soldToday)line+='Hoy vendiste '+p.soldToday+u+'. ';
-     if(!p.stock)line+='Agotado. ';
-     if(p.cover!==null)line+='Vendiste '+p.sold+u+' en el periodo. Cobertura estimada de '+p.cover+' días. ';
-     if(p.order>0)line+='Pedido sugerido de '+p.order+u+' para cubrir el mínimo'+(p.cover!==null?' y la entrega. ':'. ');
-     else if(p.status==='ok')line+='Alcanza para la entrega en '+lead+' días y el mínimo.';
-     else if(p.status==='low')line+='Está en el mínimo. Revisa la demanda.';
-     else if(!p.stock)line+='Define un mínimo para calcular el pedido.';
-     if(p.status==='unknown')line+='Está por encima del mínimo. ';
-     if(slow(p))line+='Sin ventas en días completos. Revisa rotación y fecha antes de pedir.';
-     else if(p.history<7)line+='Falta historial para proyectar el consumo.';
-     return line;
-   }
-   let answer=rows.slice(0,5).map(reason).join('\n\n');
-   if(!all.length)answer='Todavía no hay productos activos. Empieza por Inventariar y registra una factura o lista.';
-   else if(!rows.length)answer=topic==='ok'?'Ningún producto tiene una cobertura suficiente confirmada. Revisa los mínimos y el historial.':'No hay coincidencias para esa consulta. Prueba con el nombre, el código o la categoría.';
-   else if(rows.length>5)answer+='\n\nSe muestran 5 de '+rows.length+' productos. Filtra la tabla para ver el detalle.';
-   if(!named.length&&!term)answer=({margin,hour:hours,sales})[topic]||answer;
-   if(topic==='all'&&all.length&&!named.length&&!term)answer=totals+'\n\n'+answer;
-   $('answer').textContent=answer;
-   const categories=[...new Set(all.map(p=>p.category).filter(Boolean))];
-   if(/categorias|surtido|producto.*no tengo/.test(query)){
-     $('answer').textContent='Categorías registradas · '+(categories.join(', ')||'Aún sin categorías')+'. Para detectar necesidades fuera de tu catálogo, contrasta las sugerencias con los pedidos de tus clientes.';
-   }
-   const facts=['Plazo de entrega '+lead+' días. Historial de la tienda '+r.observed+' días completos. '+totals+'.',
-    'Tendencia de ventas '+JSON.parse(r.preview).tendencia+'. '+hours+' Margen '+JSON.parse(r.preview).margen+'.',
-    'Categorías registradas: '+(categories.slice(0,40).join(', ')||'sin clasificación')+'. No se conoce la demanda de artículos ausentes del catálogo.',
-    'Selección de '+Math.min(35,rows.length)+' de '+rows.length+' productos. Las alertas de fechas y rotación pueden coincidir.',
-    ...rows.slice(0,35).map(p=>[p.name,desc(p),'stock '+p.stock+unit(p),'mínimo '+p.minimumStock,'vendido en días completos '+p.sold,'hoy '+p.soldToday,'historial '+p.history+' días','cobertura '+(p.cover??'desconocida'),'pedido '+p.order,dateNote(p)].join(' | '))];
-   if($('follow').checked&&last)facts.push('Respuesta previa: '+last.slice(0,1800));
-   sent={query:q,data:facts.join('\n')};
-   $('preview').textContent=q+'\n\n'+sent.data;
-   $('allow').checked=false;$('ask').disabled=true;
- }
- async function load(consult=false){
-   const ticket=++seq;
+ $('lookup').oninput=table;
+ async function load(){
    if(!$('lead').reportValidity())return;
+   const ticket=++seq;
    try{
      const data=await storeApi('insights?lead='+Number($('lead').value));
      if(ticket!==seq)return;
      report=data;
-     $('basis').textContent='Pedidos según el mínimo y la demanda durante la entrega. Se consideran hasta 28 días completos. Sin siete días de historial por producto solo se usa el mínimo. Las fechas incluyen vencidos y próximos 14 días.';
-     table();
-     $('availability').textContent=report.enabled?'Clave configurada.':'Configura Gemini arriba para hacer consultas abiertas.';
-     $('allow').disabled=!report.enabled;interpret();
-     if(consult){$('reply').textContent='';$('gemini').open=report.enabled}
-   }catch(e){sent=null;$('todayAdvice').textContent='Datos sin actualizar. Vuelve a intentarlo.';$('ask').disabled=true;$('summary').textContent='No se pudo actualizar el resumen. '+e.message}
+     $('loadError').hidden=true;
+     $('dayTotals').innerHTML=[
+       ['Ventas de hoy',money(data.value)],['Ayer a esta hora',money(data.prior)],
+       ['Productos activos',data.plans.length],['Productos por pedir',data.plans.filter(p=>p.order>0).length],
+       ['Margen bruto · 28 días',data.margin===null?'Sin datos':data.margin+' %'],
+       ['Hora pico · 28 días',data.peak===null?'Sin datos':data.peak+':00']
+     ].map(([title,v])=>'<span>'+title+'<b>'+v+'</b></span>').join('');
+     table();choose();
+   }catch(e){$('loadError').hidden=false;$('loadError').textContent='No se pudo actualizar la tienda. '+e.message}
+   finally{if(ticket===seq)$('ask').disabled=busy||!report}
  }
- $('chat').onsubmit=e=>{e.preventDefault();load(true)};
- $('ideas').onclick=e=>{if(e.target.tagName==='BUTTON'){$('question').value=e.target.textContent;load(true)}};
- $('question').oninput=()=>{sent=null;$('ask').disabled=true;$('allow').checked=false;$('preview').textContent='Pulsa Analizar en YOVI para actualizar la consulta.'};
- $('follow').onchange=interpret;
- $('allow').onchange=()=>{$('ask').disabled=pending||!sent||!report?.enabled||!$('allow').checked};
- $('ask').onclick=async()=>{
-   if(!sent||!$('allow').checked||pending)return;
-   pending=true;$('ask').disabled=true;renderAdvice($('reply'),sent.query,'Consultando a Gemini…','waiting');
-   $('reply').scrollIntoView({block:'nearest'});
-   const data={...sent,consent:true};
-   $('allow').checked=false;
-   try{
-     const response=await storeApi('insights/chat',data);
-     last=response.advice||'No se recibió respuesta.';
-     renderAdvice($('reply'),data.query,last);
-     $('followBox').hidden=false;$('follow').checked=false;
-     $('reply').scrollIntoView({block:'start'});
-   }catch(e){renderAdvice($('reply'),data.query,e.message,'error')}
-   finally{pending=false}
+ $('update').onclick=$('refreshDay').onclick=$('lead').onchange=load;
+ function localAnswer(question,f){
+   const q=normalize(question), inv=f.inventarioActual, v=f.ventas;
+   const period=f.desde===f.hasta?f.desde:f.desde+' a '+f.hasta;
+   const amount=money;
+   if(/proveedor|compras|cuanto compre/.test(q)){
+     const suppliers=f.compras.proveedores.filter(p=>p.ingresos).sort((a,b)=>b.importe-a.importe);
+     return 'Compras: '+amount(f.compras.total)+' en '+f.compras.ingresos+' ingresos.\nProveedores: '+
+       (suppliers.slice(0,4).map(p=>p.proveedor+' · '+amount(p.importe)).join(', ')||'Sin compras para estas fechas.');
+   }
+   if(/gast|egreso/.test(q))return 'Gastos: '+amount(f.gastos.total)+' en '+f.gastos.cantidad+' registros.\nPor categoría: '+
+     (f.gastos.porCategoria.slice(0,5).map(g=>g.categoria+' · '+amount(g.importe)).join(', ')||'Sin movimientos.');
+   if(/fiad|deuda|por cobrar|abono/.test(q))return 'Pendiente actual: '+amount(f.fiados.saldoActual)+' en '+f.fiados.pendientes+' ventas.\nCobrado en el periodo: '+amount(f.fiados.cobradoPeriodo);
+   if(/margen|utilidad|gananc/.test(q))return 'Utilidad bruta: '+amount(v.utilidadBruta)+' tras descontar el costo de lo vendido.\nResultado estimado: '+amount(v.resultadoEstimado)+' después de gastos.';
+   if(/yape|plin|tarjeta|efectivo/.test(q))return 'Pagos de ventas: Yape '+amount(v.yape)+', Plin '+amount(v.plin)+', efectivo '+amount(v.efectivo)+', tarjetas '+amount(v.tarjetas)+', otras billeteras '+amount(v.otrasBilleteras)+'.\nFiados: '+amount(v.fiado);
+   if(/turno|caja/.test(q))return 'Turnos: '+f.cantidadTurnos+' en el periodo.\nVentas por caja: '+(v.porCaja.map(c=>c.caja+' · '+amount(c.ventas)).join(', ')||'Sin ventas.');
+   if(/hora/.test(q)){
+     const best=v.porHora.sort((a,b)=>b.operaciones-a.operaciones)[0];
+     return 'Mayor actividad: '+(best?best.hora+':00, con '+best.operaciones+' ventas.':'Sin ventas en el periodo.');
+   }
+   const named=inv.detalle.filter(p=>q.includes(normalize(p.producto)));
+   if(/venta|vendi|vendio|mas se vende/.test(q)&&!/no se vende/.test(q)){
+     if(named.length)return named.slice(0,5).map(p=>p.producto+': '+p.vendidoPeriodo+' '+p.unidad+' vendidas.').join('\n');
+     return 'Ventas: '+amount(v.importe)+' en '+v.operaciones+' ventas, del '+period+'.\nMayor importe: '+
+       (v.masVendidosPorImporte.slice(0,4).map(p=>p.producto+' · '+amount(p.importe)).join(', ')||'No hay ventas.');
+   }
+   const all=report.plans;
+   if(/categorias|surtido/.test(q))return 'Categorías: '+([...new Set(all.map(p=>p.category).filter(Boolean))].join(', ')||'Aún sin categorías')+'.';
+   const terms=q.split(/[^a-z0-9]+/).filter(t=>t.length>2);
+   const found=all.filter(p=>terms.some(t=>normalize(p.code)===t||normalize(p.name+' '+(p.category||'')).split(/[^a-z0-9]+/).includes(t)));
+   const key=/venc|caduc/.test(q)?'expiry':/rotacion|no se vende|sin salida/.test(q)?'slow':/agotad/.test(q)?'out':/alcanza|suficiente/.test(q)?'ok':/falt|comprar|pedir|repon/.test(q)?'buy':null;
+   const rows=found.length?found:key?all.filter(p=>key==='buy'?p.order>0||p.stock===0:allowed(p,key)):[];
+   if(!found.length&&!key)return 'Consulta local: Puedo resumir ventas, pagos, ganancias, compras, gastos, fiados y existencias. Para una pregunta abierta, elige Gemini.';
+   const detail=rows.slice(0,6).map(p=>p.name+': '+p.stock+unit(p)+' en stock, mínimo '+p.minimumStock+
+     (p.order?' · Pedir '+p.order+unit(p):'')+(flag(p)?' · '+dateNote(p):'')+(p.history<7?' · Sin historial suficiente para proyectar.':''));
+   return ['Inventario: '+rows.length+' coincidencias de '+all.length+' productos activos.',...detail,
+     rows.length>6?'Detalle: Revisa la pestaña Reposición para consultar el resto.':''].join('\n');
+ }
+ function day(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+ function dates(){
+   const mode=$('period').value;
+   if(mode==='auto')return {};
+   if(mode==='custom')return {from:$('from').value,to:$('to').value};
+   const a=new Date(),b=new Date();
+   if(mode==='yesterday'){a.setDate(a.getDate()-1);b.setDate(b.getDate()-1)}
+   if(mode==='week')a.setDate(a.getDate()-6);
+   if(mode==='month')a.setDate(1);
+   return {from:day(a),to:day(b)};
+ }
+ $('period').onchange=()=>{
+   const custom=$('period').value==='custom';
+   $('range').hidden=!custom;
+   for(const k of ['from','to']){$(k).disabled=!custom;$(k).required=custom;$(k).max=day(new Date())}
  };
- async function state(){
-   const status=await storeApi('gemini');
-   $('apiStatus').textContent=status.enabled?'· Clave configurada':'· Sin clave';
-   $('saveKey').hidden=!status.canStore;
-   $('removeKey').hidden=!status.saved;
-   $('testKey').disabled=!status.enabled;
-   $('setup').open=location.hash==='#setup';
-   if(location.hash==='#setup')$('setup').scrollIntoView({block:'start'});
-   if(!status.canStore)$('keyMessage').textContent='Para guardar una clave abre la aplicación de Windows en la PC principal.';
+ $('period').onchange();
+ function inspect(f,send){
+   const inv=f.inventarioActual;
+   $('approveTitle').textContent=send?'Consultar con Gemini':'Datos de la consulta';
+   $('explain').textContent=(send?'Se enviarán tu pregunta, el contexto de esta conversación y un resumen de la tienda. ':'')+
+     f.desde+' a '+f.hasta+' · '+inv.productosActivos+' productos activos · '+f.ventas.operaciones+' ventas. '+
+     'Incluye costos, importes, compras, proveedores, gastos, fiados y turnos.';
+   $('dataDetails').open=!send;
+   $('preview').textContent=JSON.stringify(f,null,2);
+   $('warning').hidden=$('sendOnce').hidden=$('prefs').hidden=!send;
+   $('cancelSend').textContent=send?'Cancelar':'Cerrar';
+   const d=$('approval');d.returnValue='cancel';d.showModal();
+   return new Promise(resolve=>d.addEventListener('close',()=>resolve(d.returnValue==='accept'),{once:true}));
  }
- async function changeKey(remove){
-   if(remove&&!confirm('¿Quitar la clave guardada en Windows?'))return;
-   const key=$('apiSecret').value.trim();$('apiSecret').value='';
+ $('sendOnce').onclick=()=>$('approval').close('accept');
+ $('cancelSend').onclick=()=>$('approval').close('cancel');
+ $('review').onclick=()=>{if(last)inspect(last,false)};
+ $('ideas').onclick=e=>{if(e.target.tagName==='BUTTON'&&!busy){$('question').value=e.target.textContent;$('chat').requestSubmit()}};
+ $('question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('chat').requestSubmit()}};
+ function reset(){
+   last=null;history=[];$('answerMeta').hidden=$('resetChat').hidden=$('thread').hidden=true;
+   $('ideas').hidden=false;$('reply').replaceChildren();$('threadLog').replaceChildren();$('chatTitle').textContent='¿Qué quieres revisar?';
+   $('question').value='';$('question').focus();
+ }
+ $('resetChat').onclick=reset;
+ function displayHistory(){
+   const log=$('threadLog');log.replaceChildren();
+   for(const item of history.slice(0,-1)){
+     const q=document.createElement('b'),a=document.createElement('p');
+     q.textContent=item.question;a.textContent=item.answer;log.append(q,a);
+   }
+   $('thread').hidden=history.length<2;$('thread').open=false;
+ }
+ function pending(value){
+   busy=value;
+   for(const key of ['ask','resetChat','engine','question','period','from','to','review'])$(key).disabled=value;
+   if(!value)$('period').onchange();
+   $('ask').textContent=value?'Consultando…':'Preguntar ↑';
+ }
+ $('chat').onsubmit=async e=>{
+   e.preventDefault();
+   const question=$('question').value.trim();
+   if(!question||busy||!report)return;
+   if(!$('lead').checkValidity()){location.hash='reposicion';$('lead').reportValidity();return}
+   const cloud=$('engine').value==='gemini',source=cloud?'Gemini':'YOVI local';
+   const mode=policy.read();
+   if(cloud&&mode==='local'){choose();return}
+   const selection=dates();
+   pending(true);
    try{
-     await storeApi('gemini/key',{remove,key:remove?null:key});
-     await state();$('setup').open=true;
-     $('keyMessage').textContent=remove?'Se quitó la clave guardada.':'Clave guardada. Pulsa Probar conexión.';
-     await load();
-   }catch(e){$('keyMessage').textContent=e.message}
- }
- $('saveKey').onsubmit=e=>{e.preventDefault();changeKey(false)};
- $('removeKey').onclick=()=>changeKey(true);
- $('testKey').onclick=async()=>{
-   $('testKey').disabled=true;$('keyMessage').textContent='Comprobando conexión con Google…';
-   try{$('keyMessage').textContent=(await storeApi('gemini/test',{})).message}
-   catch(e){$('keyMessage').textContent=e.message}
-   finally{$('testKey').disabled=false}
+     const data=await storeApi('insights/context',{query:question,lead:Number($('lead').value),...selection,
+       history:cloud?history.filter(h=>h.cloud).slice(-3).map(h=>({question:h.question,answer:h.answer.slice(0,2000)})):[]});
+     const facts=JSON.parse(data.data);
+     if(cloud&&mode==='ask'&&!(await inspect(facts,true)))return;
+     if(cloud&&policy.read()!==mode)throw Error('Cambió el permiso. Revisa tus preferencias y vuelve a preguntar.');
+     $('answerMeta').hidden=true;
+     renderAdvice($('reply'),question,'Consultando…','waiting',source);
+     let answer;
+     if(cloud){
+       const reply=await storeApi('insights/chat',{snapshot:data.snapshot,consent:true});
+       answer=reply.advice||'Sin respuesta. Inténtalo de nuevo.';
+     }else{
+       await load();
+       answer=localAnswer(question,facts);
+     }
+     last=facts;
+     history.push({question,answer,cloud});history=history.slice(-4);
+     displayHistory();
+     renderAdvice($('reply'),question,answer,'ready',source);
+     $('chatTitle').textContent='Continúa la consulta';
+     $('question').value='';$('ideas').hidden=true;
+     $('scope').textContent=facts.desde+' a '+facts.hasta+' · '+facts.inventarioActual.productosActivos+' productos activos'+
+       (facts.inventarioActual.seleccionParcial?' · Detalle parcial de '+facts.inventarioActual.filasIncluidas:'');
+     $('answerMeta').hidden=$('resetChat').hidden=false;
+     $('reply').scrollIntoView({block:'nearest'});
+   }catch(err){
+     $('answerMeta').hidden=true;
+     renderAdvice($('reply'),question,err.message,'error',source);
+   }finally{pending(false);choose()}
  };
- $('update').onclick=$('lead').onchange=()=>load();
- $('lookup').oninput=()=>{table();interpret()};
- $('showAll').onclick=()=>{filter='all';$('lookup').value='';table();interpret()};
- state().catch(e=>$('keyMessage').textContent=e.message);load();
+ await load();
 })();

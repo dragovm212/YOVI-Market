@@ -447,7 +447,7 @@ for(const k of '7 8 9 4 5 6 1 2 3 . 0 back'.split(' ')){
 }
 
 $('changeKey').onclick=()=>{
- $('more').open=false;$('keyForm').reset();$('keyForm').querySelector('.error').textContent='';
+ $('keyForm').reset();$('keyForm').querySelector('.error').textContent='';
  $('keyDialog').showModal();
 };
 $('cancelKey').onclick=()=>$('keyDialog').close();

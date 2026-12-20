@@ -45,37 +45,11 @@ window.paymentSummary = sale => {
 
 function requestLogin() { location.replace('/login.html'); }
 
-
-if (location.pathname !== '/login.html') {
- window.storeSession = storeApi('session').then(session=>{
-   if(!session.name) { requestLogin(); return session; }
-   const get=id=>document.getElementById(id);
-   const main=!session.cashier;
-   if (!main && location.pathname !== '/pos.html') { location.replace('/pos.html'); return session; }
-   const pages=[['pos','cart','Caja'],['sales','ticket','Ventas']];
-   if(main)pages.push(['statistics','chart','Estadísticas'],['assistant','star','YOVI IA']);
-   pages.forEach(([url,icon,title])=>{
-     const b=document.createElement('button');
-     b.innerHTML=ic(icon)+title;
-     if(location.pathname==='/'+url+'.html')b.setAttribute('aria-current','page');
-     b.onclick=()=>location.assign('/'+url+'.html');
-     get('navigation').append(b);
-   });
-   get('more').querySelectorAll('a').forEach(a=>{
-     if(!main && (session.station==='P0001'||a.pathname!=='/settings.html')) a.remove();
-   });
-   get('appearanceMode').value=marketAppearance.mode;
-   get('appearanceMode').onchange=e=>marketAppearance.setMode(e.target.value);
-   get('username').textContent=session.name;
-   document.querySelector('.avatar').textContent=session.name.slice(0,2).toUpperCase();
-   get('station').textContent='Caja '+session.station;
-   const tick=()=>document.querySelector('.clock').textContent=new Date().toLocaleTimeString('es-PE',{hour12:false});
-   tick();setInterval(tick,1000);
-   return session;
- }).catch(()=>null);
- document.getElementById('lock').onclick=async()=>{
-   try { await storeApi('session/logout',{}); } finally { requestLogin(); }
+window.cloudPreference=session=>{
+ const key='gemini.policy.v1.'+session.station+'.'+session.name;
+ const valid=['ask','always','local'];
+ return {
+   read(){const mode=marketPreferences.get(key,'ask');return valid.includes(mode)?mode:'ask'},
+   write(mode){return valid.includes(mode)&&marketPreferences.set(key,mode)}
  };
- document.addEventListener('click',e=>{ if(!e.target.closest('#more')) document.getElementById('more').open=false; });
- addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-}
+};

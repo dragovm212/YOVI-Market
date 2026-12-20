@@ -12,13 +12,12 @@ let view;
 async function show(name) {
   view = name;
   statusBox.textContent = '';
-  document.querySelectorAll('[data-view]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.view === name)));
   content.innerHTML = 'Cargando…';
   try {
     const rows = await storeApi(name);
     if (name !== view) return;
     if (name === 'suppliers') {
-      content.innerHTML = `<h2>Proveedores</h2><form class="store-form inline">
+      content.innerHTML = `<h2>Nuevo proveedor</h2><form class="store-form inline">
         <label>Nombre<input name="name" maxlength="100" required></label>
         <label>Teléfono<input name="phone" type="tel" maxlength="30"></label>
         <button class="primary">Agregar proveedor</button></form>` +
@@ -63,7 +62,6 @@ async function show(name) {
     }
   } catch (error) { content.textContent = error.message; }
 }
-document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => show(button.dataset.view));
 content.onsubmit = async event => {
   event.preventDefault();
   const form = event.target;
@@ -82,4 +80,4 @@ content.onsubmit = async event => {
   } catch (error) { statusBox.textContent = error.message; }
   finally { button.disabled = false; }
 };
-show('purchases');
+storeSession.then(session => { if (session && !session.cashier) show(document.body.dataset.module); });

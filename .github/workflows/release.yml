@@ -25,3 +25,12 @@ jobs:
       - name: Comprobar los scripts
         run: |
           Get-ChildItem src/MiniMarket.API/wwwroot/js -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE){throw $_.Name} }
+      - name: Probar las pestañas y los permisos con datos ficticios
+        shell: pwsh
+        run: |
+          $api = (Get-ChildItem src/MiniMarket.API/bin/Release/*/MiniMarket.API.dll | Select-Object -First 1).FullName
+          npm install --prefix "$env:RUNNER_TEMP/browser" --no-fund --no-audit --ignore-scripts playwright-core@1.52.0
+          if ($LASTEXITCODE) { throw 'No se instaló el controlador de pruebas' }
+          $env:NODE_PATH="$env:RUNNER_TEMP/browser/node_modules"
+          $env:YOVI_TEST_PREVIEWS='yes'
+          node tests/navigation.cjs "$api"
