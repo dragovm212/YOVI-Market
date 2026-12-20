@@ -10,7 +10,7 @@ namespace MiniMarket.API;
 
 public static partial class Insights
 {
-    public sealed record Exchange(string Question, string Answer);
+    public sealed record Exchange(string Question, string Answer, DateOnly? From, DateOnly? To);
     public sealed record Inquiry(string? Query, int? Lead, DateOnly? From, DateOnly? To, Exchange[]? History);
     private sealed record Snapshot(string Id, string Data);
     private static string CacheKey(HttpContext ctx) => "brief:" + ctx.Request.Cookies[StoreAccess.Cookie];
@@ -18,7 +18,7 @@ public static partial class Insights
     private static string Fold(string? text) => new string((text ?? "").Normalize(NormalizationForm.FormD)
         .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant();
 
-    private static (DateOnly From, DateOnly To) Period(string q, DateOnly today)
+    private static (DateOnly From, DateOnly To) Period(string q, DateOnly today, Exchange? last)
     {
         var month = new DateOnly(today.Year, today.Month, 1);
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
@@ -37,7 +37,18 @@ public static partial class Insights
         if (q.Contains("este mes") || q.Contains("del mes")) return (month, today);
         if (q.Contains("este ano")) return (new DateOnly(today.Year,1,1), today);
         var n = Regex.Match(q, @"\b(\d{1,3}) dias\b");
-        return (today.AddDays(1 - (n.Success ? Math.Max(1,int.Parse(n.Groups[1].Value)) : 30)), today);
+        if (n.Success) return (today.AddDays(1 - Math.Max(1,int.Parse(n.Groups[1].Value))), today);
+        var months = CultureInfo.GetCultureInfo("es-PE").DateTimeFormat.MonthNames;
+        for (var i = 0; i < 12; ++i)
+        {
+            if (!Regex.IsMatch(q, @"\b" + Fold(months[i]) + @"\b")) continue;
+            var year = Regex.Match(q, @"\b(20\d\d)\b");
+            var y = year.Success ? int.Parse(year.Value) : today.Year - (i + 1 > today.Month ? 1 : 0);
+            var first = new DateOnly(y, i + 1, 1);
+            return (first, first == month ? today : first.AddMonths(1).AddDays(-1));
+        }
+        if (last is { From: {} a, To: {} b }) return (a,b);
+        return (today.AddDays(-29), today);
     }
 
     // Read the original ledgers on the main PC. No SQL or tool calls can be supplied by the model.
@@ -52,7 +63,7 @@ public static partial class Insights
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
         var query = Fold(input.Query);
-        var (fromDay,toDay) = input.From is {} start && input.To is {} end ? (start,end) : Period(query,today);
+        var (fromDay,toDay) = input.From is {} start && input.To is {} end ? (start,end) : Period(query,today,history.LastOrDefault());
         if (input.From.HasValue != input.To.HasValue || toDay > today || toDay < fromDay ||
             fromDay.Year < 2000 || toDay.DayNumber - fromDay.DayNumber > 365)
             return Results.BadRequest(new { message = "Selecciona un periodo válido de hasta 366 días que termine como máximo hoy." });
@@ -99,6 +110,7 @@ public static partial class Insights
             if (label.Length < 2) return 0;
             return (query.Contains(label) ? 20 : prior.Contains(label) ? 5 : 0) + terms.Count(t => label.Contains(t));
         }
+        // Group by product ID to keep different sizes and presentations distinct.
         var sold = items.GroupBy(x=>x.ProductId).Select(g => new {
             id=g.Key, producto=g.First().ProductName, cantidad=g.Sum(x=>x.Quantity), unidad=g.First().ByWeight?"kg":"und",
             importe=g.Sum(x=>x.LineTotal), costo=g.Sum(x=>x.UnitCost*x.Quantity)
@@ -131,7 +143,9 @@ public static partial class Insights
                 otrasBilleteras=sales.Where(s=>s.WalletKind==null).Sum(s=>s.Wallet),
                 fiado=sales.Where(s=>(int)s.PaymentMethod==5).Sum(s=>s.Total),
                 porCaja=sales.GroupBy(s=>s.Number.Split('-') is [_,var box,..] ? box : "Local")
-                    .Select(g=>new { caja=g.Key,ventas=g.Sum(x=>x.Total),operaciones=g.Count() }),
+                    .Select(g=>new { caja=g.Key,ventas=g.Sum(x=>x.Total),operaciones=g.Count(), efectivo=g.Sum(x=>x.Cash),
+                        yape=g.Where(x=>x.WalletKind=="Yape").Sum(x=>x.Wallet), plin=g.Where(x=>x.WalletKind=="Plin").Sum(x=>x.Wallet),
+                        tarjeta=g.Sum(x=>x.Card),fiado=g.Where(x=>(int)x.PaymentMethod==5).Sum(x=>x.Total) }),
                 porDia=sales.GroupBy(s=>DateOnly.FromDateTime(Local(s.CreatedAtUtc))).OrderBy(g=>g.Key)
                     .Select(g=>new { fecha=g.Key, ventas=g.Sum(x=>x.Total), cantidad=g.Count() }),
                 porHora=sales.GroupBy(s=>Local(s.CreatedAtUtc).Hour).OrderBy(g=>g.Key)
@@ -140,6 +154,7 @@ public static partial class Insights
                 menosVendidosPorImporte=sold.AsEnumerable().Reverse().Take(10)
             },
             inventarioActual=new {
+                costoEstimadoPedido=plan.Sum(p=>p.Order*p.PurchaseCost), sinCostoEnPedido=plan.Count(p=>p.Order>0 && p.PurchaseCost==0),
                 productosActivos=plan.Count, agotados=plan.Count(p=>p.Stock==0), porReponer=plan.Count(p=>p.Order>0),
                 sinVentasPeriodo=plan.Count(p=>!ranking.ContainsKey(p.Id)), entregaDias=lead,
                 revisarVencimiento=plan.Count(p=>p.Stock>0 && p.ExpiresIn is <=14),
@@ -193,6 +208,7 @@ public static partial class Insights
             solicitado, explica cómo elegir las fechas. No reveles información personal ni solicites claves.
             Primero responde la pregunta concreta. Explica el cálculo relevante y propone un siguiente paso si es útil.
             Devuelve de una a tres líneas "Título corto: texto" sin tablas, viñetas, asteriscos ni saludos. Hasta 165 palabras.
+            Usa costoEstimadoPedido como estimación al último costo registrado. Si faltan costos, avisa que es parcial.
             Distingue ventas del periodo de ventas de hoy y días completos. El inventario es actual. Usa productosActivos
             como total del catálogo, nunca el tamaño de una muestra. Los detalles de compras, productos, turnos, precios
             y categorías pueden estar recortados. No infieras ausencias desde selecciones. Si no hay historial, los pedidos

@@ -64,7 +64,8 @@ async function run(){
        assert.equal(await p.locator('[data-view]').count(),0);
      }
      if(name==='suppliers')await p.waitForSelector('input[name=phone]');
-     if(name==='sales')await p.waitForSelector('#todayCount');
+     if(name==='sales'){await p.waitForSelector('#todayCount');await shot('sales')}
+     if(name==='pos'){await p.waitForSelector('.tile');await shot('pos')}
      if(name==='assistant')await p.waitForSelector('#ask:enabled');
      console.log('UI PASS '+name);
    }
@@ -80,6 +81,7 @@ async function run(){
    assert.equal(submitted.history[0].question,question);await p.click('#cancelSend');
    await p.click('a[href="#reposicion"]');await p.waitForSelector('#plans tr');
    assert.equal(await p.locator('#plans tr').count(),2);
+   await shot('stock');
    await p.click('[data-state=low]');assert.equal(await p.locator('#plans tr').count(),1);
    await p.click('a[href="#resumen"]');await p.waitForSelector('#dayTotals b');
    await p.click('#settingsGear');await p.click('#geminiTab');

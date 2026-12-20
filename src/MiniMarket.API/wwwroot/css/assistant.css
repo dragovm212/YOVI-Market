@@ -8,9 +8,10 @@
 .sourceLink:before{content:'';width:7px;height:7px;display:block;background:currentColor;border-radius:50%}
 .sourceLink[data-ready=true]:before{background:var(--green)}
 .aiTabs{display:flex;gap:clamp(16px,2.8vw,36px);border-bottom:1px solid var(--rule);overflow:auto;scrollbar-width:none}
+.advisor .aiTabs a:not([aria-current]),.advisor .sourceLink:not(:hover){color:var(--muted)}
 .advisor .aiTabs a{padding:3px 0 13px;border-bottom:3px solid transparent;white-space:nowrap;color:var(--muted);font-size:15px}
 .advisor .aiTabs a[aria-current]{color:var(--bar-on);border-color:currentColor}
-#consultas{max-width:950px;width:100%;margin:clamp(2px,3vh,32px) auto 40px}
+#consultas{max-width:1000px;width:100%;margin:clamp(2px,2vh,24px) auto 40px}
 .conversation,.aiPanel,#reply:not(:empty){background:var(--paper);border:1px solid var(--rule);border-radius:17px;padding:clamp(18px,2.3vw,32px);box-shadow:0 3px 12px #14273a04}
 .conversation,.aiPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:19px}
 .questionBox{border-radius:13px;border:1px solid color-mix(in srgb,var(--muted) 48%,var(--rule));padding:15px 16px 12px;background:var(--bg)}
@@ -30,7 +31,7 @@
 .privacy{padding-top:16px;border-top:1px solid var(--rule)}
 #threadLog{display:grid;gap:7px;margin-top:12px;overflow-wrap:anywhere}
 #threadLog p{white-space:pre-line;margin-bottom:8px}
-#reply:not(:empty){margin-top:18px;scroll-margin-top:14px;overflow-wrap:anywhere}
+#reply:not(:empty){margin-top:18px;scroll-margin-top:calc(var(--bar) + 14px);overflow-wrap:anywhere}
 .adviceHeading{display:flex;gap:12px;align-items:center}
 .gemIcon{display:grid;place-items:center;width:38px;height:38px;font:24px/1 'Segoe UI Symbol',sans-serif;background:var(--bar-tint);color:var(--bar-on);border-radius:12px;flex:none}
 .gemLabel{font:600 13px 'Segoe UI',sans-serif;color:var(--bar-on)}
@@ -67,3 +68,15 @@
  #ask{width:100%;justify-content:center}
  #ideas{gap:7px}#ideas button{font-size:13px}
 }
+#consultas:has(#reply:not(:empty)){margin-top:0}
+#consultas:has(#reply:not(:empty)) .conversation{padding-block:19px;gap:12px}
+#consultas:has(#reply:not(:empty)) .privacy{border:0;padding-top:0}
+#consultas:has(#reply:not(:empty)) #question{min-height:36px;height:38px}
+#consultas:has(#reply:not(:empty)) .queryTools{margin-top:3px}
+#consultas:has(#reply:not(:empty)) .questionBox{padding:10px 14px}
+#consultas:has(#reply:not(:empty)) h2{font-size:19px}
+#reply:not(:empty){padding-block:20px}
+#reply .adviceCard{padding-block:12px}#reply .adviceCard:last-child{padding-bottom:0}
+#answerMeta{scroll-margin-bottom:14px}
+#approval{max-height:90dvh;overflow:auto}
+#approval .aiRow button{flex-shrink:0}

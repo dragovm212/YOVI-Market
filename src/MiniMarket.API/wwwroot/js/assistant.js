@@ -87,7 +87,7 @@
      return 'Compras: '+amount(f.compras.total)+' en '+f.compras.ingresos+' ingresos.\nProveedores: '+
        (suppliers.slice(0,4).map(p=>p.proveedor+' · '+amount(p.importe)).join(', ')||'Sin compras para estas fechas.');
    }
-   if(/gast|egreso/.test(q))return 'Gastos: '+amount(f.gastos.total)+' en '+f.gastos.cantidad+' registros.\nPor categoría: '+
+   if(/gast|egreso/.test(q))return 'Gastos: '+amount(f.gastos.total)+' en '+f.gastos.cantidad+(f.gastos.cantidad===1?' registro':' registros')+'.\nPor categoría: '+
      (f.gastos.porCategoria.slice(0,5).map(g=>g.categoria+' · '+amount(g.importe)).join(', ')||'Sin movimientos.');
    if(/fiad|deuda|por cobrar|abono/.test(q))return 'Pendiente actual: '+amount(f.fiados.saldoActual)+' en '+f.fiados.pendientes+' ventas.\nCobrado en el periodo: '+amount(f.fiados.cobradoPeriodo);
    if(/margen|utilidad|gananc/.test(q))return 'Utilidad bruta: '+amount(v.utilidadBruta)+' tras descontar el costo de lo vendido.\nResultado estimado: '+amount(v.resultadoEstimado)+' después de gastos.';
@@ -97,6 +97,7 @@
      const best=v.porHora.sort((a,b)=>b.operaciones-a.operaciones)[0];
      return 'Mayor actividad: '+(best?best.hora+':00, con '+best.operaciones+' ventas.':'Sin ventas en el periodo.');
    }
+   if(/cuanto.*(?:reponer|pedir|necesito|comprar)|costo.*pedido/.test(q))return 'Costo del pedido: '+amount(inv.costoEstimadoPedido)+' estimados para '+inv.porReponer+' productos.'+(inv.sinCostoEnPedido?' Faltan costos de '+inv.sinCostoEnPedido+' productos.':'');
    const named=inv.detalle.filter(p=>q.includes(normalize(p.producto)));
    if(/venta|vendi|vendio|mas se vende/.test(q)&&!/no se vende/.test(q)){
      if(named.length)return named.slice(0,5).map(p=>p.producto+': '+p.vendidoPeriodo+' '+p.unidad+' vendidas.').join('\n');
@@ -153,7 +154,7 @@
  function reset(){
    last=null;history=[];$('answerMeta').hidden=$('resetChat').hidden=$('thread').hidden=true;
    $('ideas').hidden=false;$('reply').replaceChildren();$('threadLog').replaceChildren();$('chatTitle').textContent='¿Qué quieres revisar?';
-   $('question').value='';$('question').focus();
+   $('question').placeholder='Ej. ¿Qué productos se están vendiendo más y cuánto debo pedir?';$('question').value='';$('question').focus();
  }
  $('resetChat').onclick=reset;
  function displayHistory(){
@@ -182,7 +183,7 @@
    pending(true);
    try{
      const data=await storeApi('insights/context',{query:question,lead:Number($('lead').value),...selection,
-       history:cloud?history.filter(h=>h.cloud).slice(-3).map(h=>({question:h.question,answer:h.answer.slice(0,2000)})):[]});
+       history:cloud?history.filter(h=>h.cloud).slice(-3).map(h=>({question:h.question,answer:h.answer.slice(0,2000),from:h.from,to:h.to})):[]});
      const facts=JSON.parse(data.data);
      if(cloud&&mode==='ask'&&!(await inspect(facts,true)))return;
      if(cloud&&policy.read()!==mode)throw Error('Cambió el permiso. Revisa tus preferencias y vuelve a preguntar.');
@@ -197,15 +198,16 @@
        answer=localAnswer(question,facts);
      }
      last=facts;
-     history.push({question,answer,cloud});history=history.slice(-4);
+     history.push({question,answer,cloud,from:facts.desde,to:facts.hasta});history=history.slice(-4);
      displayHistory();
      renderAdvice($('reply'),question,answer,'ready',source);
-     $('chatTitle').textContent='Continúa la consulta';
+     $('chatTitle').textContent=cloud?'Continúa la consulta':'Consulta local';
+     $('question').placeholder=cloud?'Pregunta algo más sobre la respuesta…':'Haz otra pregunta sobre tu tienda…';
      $('question').value='';$('ideas').hidden=true;
      $('scope').textContent=facts.desde+' a '+facts.hasta+' · '+facts.inventarioActual.productosActivos+' productos activos'+
        (facts.inventarioActual.seleccionParcial?' · Detalle parcial de '+facts.inventarioActual.filasIncluidas:'');
      $('answerMeta').hidden=$('resetChat').hidden=false;
-     $('reply').scrollIntoView({block:'nearest'});
+     $('answerMeta').scrollIntoView({block:'nearest'});
    }catch(err){
      $('answerMeta').hidden=true;
      renderAdvice($('reply'),question,err.message,'error',source);

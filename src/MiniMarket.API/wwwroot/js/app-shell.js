@@ -18,6 +18,12 @@
     document.title = 'YOVI Market · ' + label;
   }
   const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+  const symbols = {
+    pos:icon('M2 3h3l3 13h11l3-10H6 M9 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0'),
+    sales:icon('M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2z M9 9h6 M9 13h5'),
+    statistics:icon('M3 3v17h18 M7 14l4-5 3 2 6-7 M16 4h4v4'),
+    assistant:icon('M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z')
+  };
   const gear = icon('M10 2h4l.55 2.7 1.8 1 2.6-.8 2 3.4-2 1.9v3.6l2 1.9-2 3.4-2.6-.8-1.8 1L14 22h-4l-.55-2.7-1.8-1-2.6.8-2-3.4 2-1.9v-3.6l-2-1.9 2-3.4 2.6.8 1.8-1z M15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0');
   const key = icon('M10 14a5.5 5.5 0 1 0-1.4-1.4L2 19v3h4v-3h3v-3z M15 8h.01');
   const lock = icon('M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2');
@@ -71,7 +77,8 @@
       const a = document.createElement('a');
       a.href = storeViews.includes(k) ? '/store.html?view='+k : k==='index' ? '/' : '/'+k+'.html';
       a.dataset.module=k;
-      a.textContent=label;
+      if(symbols[k])a.innerHTML=symbols[k];
+      a.append(label);
       if (k===active) a.setAttribute('aria-current','page');
       nav.append(a);
     }
