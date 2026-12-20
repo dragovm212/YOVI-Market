@@ -99,7 +99,7 @@ try {
         $facts.ventas.importe -ne 11.25 -or $facts.ventas.anuladasExcluidas -ne 1 -or $facts.ventas.operaciones -ne 1 -or
         $facts.gastos.total -ne 1.50 -or $facts.fiados.saldoActual -ne 7.25 -or $facts.compras.proveedores[0].proveedor -ne 'Mayorista' -or
         $facts.cantidadTurnos -ne 1 -or $facts.cambiosPrecio -lt 1 -or
-        $brief.data -match 'Administrador|Cliente prueba|No enviar detalle|Dato privado|PasswordHash') {throw 'Error en el contexto de tienda o el filtrado de datos.'}
+        $brief.data -match 'Administrador|Cliente prueba|No enviar detalle|Dato privado|PasswordHash') {throw "Error en el contexto de tienda. Activos $($facts.inventarioActual.productosActivos), ventas $($facts.ventas.importe), anuladas $($facts.ventas.anuladasExcluidas), gastos $($facts.gastos.total), saldo $($facts.fiados.saldoActual), turnos $($facts.cantidadTurnos), precios $($facts.cambiosPrecio)."}
     $null = Invoke-Store 'insights/chat' @{snapshot=$brief.snapshot;consent=$false} 400
     $null = Invoke-Store 'insights/context' @{query='fechas';from='2025-04-01';to='2025-03-01'} 400
     $yesterday = Invoke-Store 'insights/context' @{query='¿Y ayer?';history=@(@{question='Ventas';answer='Revisar el importe'})}

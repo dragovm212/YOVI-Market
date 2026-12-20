@@ -87,7 +87,7 @@ public static partial class Insights
         var payments = await db.Collections.AsNoTracking().Select(c => new { c.SaleId, c.Amount, c.PaidUtc }).ToListAsync(ct);
         var shifts = await db.Shifts.AsNoTracking().Where(h => h.OpenedUtc < toUtc && (h.ClosedUtc == null || h.ClosedUtc >= fromUtc))
             .OrderByDescending(h => h.OpenedUtc).Select(h => new { h.Station,h.OpenedUtc,h.ClosedUtc,h.Opening,h.Counted,h.Expected }).ToListAsync(ct);
-        var roles = await db.Operators.AsNoTracking().GroupBy(o=>o.Admin).Select(g=>new { administrador=g.Key, cantidad=g.Count() }).ToListAsync(ct);
+        var roles = await db.Operators.AsNoTracking().GroupBy(o=>o.Admin).Select(g=>new { esAdmin=g.Key, cantidad=g.Count() }).ToListAsync(ct);
         await tx.CommitAsync(ct);
 
         var plan = report.Plans;
