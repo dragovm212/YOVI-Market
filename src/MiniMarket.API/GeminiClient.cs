@@ -39,7 +39,7 @@ public sealed class GeminiClient(IGeminiVault? vault = null, HttpClient? transpo
     public async Task<(string? Text, IResult? Error)> Generate(object[] parts, CancellationToken ct, object? config = null)
     {
         var key = ApiKey;
-        if (string.IsNullOrWhiteSpace(key)) return (null, Results.BadRequest(new { message = "Configura Gemini en YOVI IA de la PC principal." }));
+        if (string.IsNullOrWhiteSpace(key)) return (null, Results.BadRequest(new { message = "Abre Configuración y elige Gemini en la PC principal." }));
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, Model + ":generateContent");

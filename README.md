@@ -1,6 +1,13 @@
-# YOVI Market 2.2.1
+# YOVI Market 2.3.0
 
 [Descargar el instalador de Windows x64](https://github.com/dragovm212/YOVI-Market/releases/latest) · [Requisitos de Windows](Instalar-Requisitos-YOVI-Market.cmd)
+
+### Novedades de 2.3.0
+
+- La barra superior es común para Caja, Ventas y administración. Las flechas permiten recorrer las pestañas en pantallas pequeñas. El engranaje abre Configuración. En la caja, la llave permite cambiar la clave y el candado bloquea la sesión.
+- **YOVI IA** separa Consultas, Reposición y Resumen de hoy. La búsqueda de la tabla no restringe el análisis de Gemini. El conteo asistido tiene su propia pestaña.
+- En **Configuración → Gemini** el administrador puede pedir confirmación antes de cada envío (predeterminado), permitir las consultas siempre en este equipo o trabajar solo con el análisis local. El programa recuerda la elección por usuario y estación en el perfil local. Se puede cambiar en cualquier momento. Borrar el almacenamiento de la aplicación vuelve al valor predeterminado.
+- El asistente consulta el negocio en modo lectura. Pregunta por ventas, pagos, gastos, margen, stock, precios, compras, proveedores, cobros, fiados o turnos. Elige el periodo en el selector o escribe hoy, ayer o un rango de fechas. El inventario y el saldo pendiente corresponden al momento de la consulta. El periodo automático toma los últimos 30 días si no se indica otro plazo.
 
 ### Novedades de 2.2.1
 
@@ -11,13 +18,13 @@
 ### Actualizar las cajas
 
 1. En la PC principal, crea un respaldo en **Configuración → Base de datos y respaldos**. Termina los cobros y sal de YOVI Market en ambas computadoras.
-2. Instala `YOVI-Market-2.2.1-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
+2. Instala `YOVI-Market-2.3.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
 3. Abre primero la principal y comprueba el inventario y las ventas anteriores. El programa genera una copia previa a la migración junto a la base de datos. Abre la otra caja y verifica que muestre el mismo catálogo.
 4. Las versiones deben coincidir entre cajas. El instalador lleva .NET 10 y, si falta WebView2, descarga su instalador desde Microsoft. En ese caso se necesita internet.
 
 ### Uso diario
 
-- Al abrir el sistema usa tu cuenta existente. Si no hay usuarios, crea al primer administrador en la principal. Elige un PIN de al menos 6 dígitos o una contraseña de 8 caracteres o más. Añade cajeros en **Más → Gestión de tienda → Usuarios**. La caja adicional solo tiene permisos de venta. El candado bloquea la sesión y **Más → Cambiar mi clave** cambia tus credenciales.
+- Al abrir el sistema usa tu cuenta existente. Si no hay usuarios, crea al primer administrador en la principal. Elige un PIN de al menos 6 dígitos o una contraseña de 8 caracteres o más. Añade cajeros en **Usuarios**. La caja adicional solo tiene permisos de venta. El candado bloquea la sesión y **Caja → Cambiar mi clave** cambia tus credenciales.
 - Escribe un nombre o código y pulsa **Enter**. Si hay varias coincidencias, elige con las flechas y confirma con Enter. Usa **3*9071** para tres unidades, **F2** para buscar, **Esc** para limpiar y **F4** para efectivo. Asigna categorías en Productos o en la octava columna del Excel. La estrella marca favoritos.
 - Confirma los abonos de Yape y Plin en la aplicación del banco. Los pagos históricos sin identificación siguen agrupados. Busca el código corto del recibo en Ventas para reimprimir. En Configuración selecciona 80 mm, 58 mm o una hoja.
 - **Estadísticas** consulta la PC principal cada tres segundos. Muestra las ventas válidas por hora o acumuladas, comparadas con ayer hasta la misma hora. Las ventas al fiado se registran una sola vez. Los abonos cuentan en el efectivo del cierre.
@@ -26,25 +33,25 @@
 - El campo de vencimiento de la ficha indica la fecha más próxima. Compras conserva las fechas de cada ingreso. Revisa la fecha de la ficha cuando agotes un lote. El filtro de vencimientos muestra los próximos 30 días y los artículos vencidos con existencias.
 - En **Punto de venta**, pulsa **Pausar** para atender al siguiente cliente. Las ventas pausadas quedan en el perfil local de esa caja y usuario. El stock se valida al retomar y al cobrar. Los botones frecuentes se basan en ventas previas de ese perfil.
 - Una oferta porcentual se aplica hasta su último día, inclusive. **Descuento** indica soles adicionales a restar al total. En **Mixto**, escribe lo pagado por tarjeta y billetera y después el efectivo recibido. Yape o Plin se registran manualmente.
-- En **Fiado**, identifica al cliente. En **Gestión de tienda → Fiados** registra los abonos de efectivo por venta. Los reportes incluyen la venta original una sola vez. Una venta con abonos registrados queda protegida contra anulación.
-- **Gestión de tienda → Compras** suma al stock y adopta el nuevo costo unitario. El historial de precios registra los cambios del precio base. En **Reportes** consulta el día, la semana o el mes y los importes vendidos por producto.
+- En **Fiado**, identifica al cliente. En **Fiados** registra los abonos de efectivo por venta. Los reportes incluyen la venta original una sola vez. Una venta con abonos registrados queda protegida contra anulación.
+- **Compras** suma al stock y adopta el nuevo costo unitario. El historial de precios registra los cambios del precio base. En **Reportes** consulta el día, la semana o el mes y los importes vendidos por producto.
 
 ### Inventario y asistente de compras
 
-En la PC principal, entra como administrador en **YOVI IA**. El panel muestra los agotados, los que necesitan reposición, los que alcanzan para el plazo seleccionado, los que no tienen suficientes datos para una proyección, los que no tuvieron salida y los que requieren revisar el vencimiento. Las alertas de rotación y fecha pueden coincidir con otros grupos.
+En la PC principal, entra como administrador en **YOVI IA → Reposición**. El panel muestra los agotados, los que necesitan reposición, los que alcanzan para el plazo seleccionado, los que no tienen suficientes datos para una proyección, los que no tuvieron salida y los que requieren revisar el vencimiento. Las alertas de rotación y fecha pueden coincidir con otros grupos.
 
 Ajusta los días que demora tu proveedor. El cálculo toma hasta 28 días completos de ventas sin anulaciones. Con menos de siete días de historial para un producto solo se utiliza su mínimo. Si no se registró el mínimo ni hay ventas, un producto agotado se marca para revisión sin inventar una cantidad de compra. Comprueba faltantes anteriores, pedidos en tránsito y cambios de temporada.
 
-1. Pulsa **Inventariar** en YOVI IA o Inventario. Escoge ingreso para **sumar** una factura o conteo físico para **reemplazar** el stock con lo contado.
+1. Abre **Conteo** o pulsa **Inventariar** en YOVI IA → Reposición. Escoge ingreso para **sumar** una factura o conteo físico para **reemplazar** el stock con lo contado.
 2. Selecciona una foto JPG, PNG o WebP. Recorta los datos del proveedor y revisa lo que se enviará a Google. También puedes escribir una cantidad y el producto por línea, por ejemplo `6 Agua mineral` o `1,5 kg Arroz`. La lectura de listas en ese formato funciona sin internet.
 3. Revisa las presentaciones, cantidades, unidades y códigos. Si falta un artículo en el catálogo selecciona **Crear producto** y revisa costo, precio de venta y mínimo. El ingreso no cambia precios ni costos existentes, no crea gastos y no registra cuentas por pagar. Evita registrar dos veces una factura.
 4. Pulsa **Revisar y guardar**. Comprueba el stock anterior y el nuevo antes de confirmar. Si otra caja cambió las existencias se rechaza el lote completo.
 
 ### Activar Gemini en Windows
 
-En [Google AI Studio](https://aistudio.google.com/apikey), crea una clave y revisa el plan y la cuota de tu proyecto. En la PC principal abre **YOVI IA → Configurar Gemini**, pega la clave, pulsa **Guardar clave** y después **Probar conexión**. Se protege con el perfil de Windows. La variable de entorno `YOVI_GEMINI_API_KEY` continúa disponible como alternativa. No compartas la clave.
+En [Google AI Studio](https://aistudio.google.com/apikey), crea una clave y revisa el plan y la cuota de tu proyecto. En la PC principal abre **Configuración → Gemini**, pega la clave, pulsa **Guardar clave** y después **Probar conexión**. Se protege con el perfil de Windows. La variable de entorno `YOVI_GEMINI_API_KEY` continúa disponible como alternativa. No compartas la clave.
 
-El análisis local, las alertas y la carga manual no requieren Gemini. La lectura en la nube envía la imagen recortada o el texto que se autorice. Para el chat, revisa el resumen de hasta 35 productos y la pregunta antes de enviarlos. Puedes incluir la respuesta anterior. Oculta nombres personales, documentos, información financiera y datos privados. Google puede usar el contenido del plan gratuito para mejorar sus servicios. La IA no puede ejecutar compras ni modificar la base.
+El análisis local y la carga manual funcionan sin conexión a Google. El envío de una foto o lista requiere su propia autorización. Al preguntar con Gemini se envían la pregunta, hasta tres intercambios previos de la conversación y un resumen comercial de solo lectura. Incluye importes, costos, productos, categorías, proveedores, gastos por categoría, compras, turnos y fiados agregados. Los totales abarcan los datos del periodo. Para limitar el tamaño, el detalle puede ser parcial (hasta 100 fichas de productos priorizadas según la pregunta, 60 proveedores, 35 compras, 25 turnos y 25 cambios de precio). No se incluyen credenciales, teléfonos, notas privadas ni nombres de clientes o trabajadores en el resumen. Evita incluir información personal en las consultas y los nombres de productos, proveedores o categorías. Si eliges preguntar antes de enviar, puedes revisar el contenido local y cancelar. **Nueva consulta** borra el hilo de la pantalla. Google puede usar el contenido del plan gratuito para mejorar sus servicios. Verifica las recomendaciones antes de tomar decisiones.
 
 ### Conexión y actualizaciones
 
@@ -52,7 +59,7 @@ Si cambia la IP de la PC principal, la caja intenta encontrarla por el nombre de
 
 Si se corta la red al cobrar, usa **Confirmar operación pendiente**. Se conserva el identificador original para evitar repetir un cobro. La PC principal debe estar disponible para confirmar ventas.
 
-En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.2.1`, adjunta `YOVI-Market-2.2.1-Setup.exe` y genera el archivo con el argumento `-Version 2.2.1`.
+En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.3.0`, adjunta `YOVI-Market-2.3.0-Setup.exe` y genera el archivo con el argumento `-Version 2.3.0`.
 
 ## Desarrollo
 
@@ -91,16 +98,16 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 Instala [Inno Setup](https://jrsoftware.org/isdl.php) y ejecuta este comando desde la raíz.
 
 ```powershell
-pwsh -File installer/build.ps1 -Version 2.2.1
+pwsh -File installer/build.ps1 -Version 2.3.0
 ```
 
-El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.2.1-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.3.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
 
 Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Puedes incluir un instalador de WebView2 firmado por Microsoft con `-WebViewInstaller`. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 
 ### Cambiar la apariencia
 
-En la barra superior, elige **Tema → Claro, Oscuro o Automático**. Automático sigue la preferencia de color del sistema. MiniMarket guarda el modo para la próxima vez que abras la aplicación. La interfaz usa blanco, negro y azul noche. El emblema YOVI Market conserva sus colores.
+En **Configuración → General → Apariencia**, elige Claro, Oscuro o Automático. Automático sigue la preferencia de color del sistema. MiniMarket guarda el modo para la próxima vez que abras la aplicación. La interfaz usa blanco, negro y azul noche. El emblema YOVI Market conserva sus colores.
 
 Para comprobarlo, cambia a Oscuro, navega a otra sección y vuelve a abrir MiniMarket. Después selecciona Automático y cambia el modo de color de Windows. En Oscuro, abre la vista de impresión de un recibo para comprobar que aparezca con texto negro sobre fondo blanco.
 
@@ -120,6 +127,8 @@ En **Punto de venta**, revisa los indicadores y pasa el cursor por uno para ver 
 La PC principal conserva la base SQLite y los respaldos. Las cajas adicionales envían las ventas por HTTPS al puerto TCP 17837, verifican el certificado de la principal con el código de emparejamiento y usan un token individual. La numeración incorpora la caja de origen. El escáner y la impresora se consultan localmente en cada PC.
 
 El instalador ofrece configurar el firewall de la PC principal con una regla entrante limitada al ejecutable, TCP 17837, perfil privado y subred local. Si ejecutas desde Rider o cambias el rol después de instalar, puede ser necesario que un administrador habilite esa misma regla para el ejecutable que lanzas. Los cortes durante el envío pueden dejar el resultado del cobro sin confirmar. En ese caso, revisa el Historial antes de volver a cobrar.
+
+Para validar la navegación y el permiso de Gemini, compila la API en Release. Con Chrome y `playwright-core` disponibles para Node, ejecuta `node tests/navigation.cjs ruta/a/MiniMarket.API.dll`. La prueba utiliza una base temporal y simula las respuestas de Google. El script `tests/store-v2.ps1` valida los totales, el alcance, las fechas y las restricciones por rol.
 
 Para repetir la prueba de conexión, permisos y concurrencia en Windows, cierra MiniMarket y ejecuta `dotnet run --project tests/LanSmoke/LanSmoke.csproj`. La prueba usa una base temporal, TLS en loopback y los puertos locales de la aplicación.
 

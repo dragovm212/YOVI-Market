@@ -7,23 +7,16 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
-</head>
+<link rel="stylesheet" href="/css/modules.css"></head>
 <body class="general-page products-page store-page">
-<header class="topbar" id="app-header"></header>
-<div class="layout"><aside id="app-sidebar"></aside>
+<header id="app-header" class="marketBar"></header>
+<div class="layout">
 <main>
-  <div class="heading"><h1>Gestión de tienda</h1></div>
-  <div class="store-tabs" role="group" aria-label="Secciones">
-    <button class="utility" data-view="purchases">Compras</button>
-    <button class="utility" data-view="suppliers">Proveedores</button>
-    <button class="utility" data-view="debts">Fiados</button>
-    <button class="utility" data-view="prices">Cambios de precio</button>
-    <button class="utility" data-view="operators">Usuarios</button>
-  </div>
+  <div class="heading"><h1 id="moduleTitle"></h1></div>
   <div role="status" id="storeStatus"></div>
   <section class="panel" id="content"></section>
 </main></div>
-<script src="/js/app-shell.js"></script>
+<script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
 <script src="/js/store.js"></script>
 </body>
 </html>

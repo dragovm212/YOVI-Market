@@ -1,21 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YOVI Market · Punto de venta</title><script src="/js/appearance.js"></script>
-<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/slip.css"></head><body>
+<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/slip.css"><link rel="stylesheet" href="/css/modules.css"></head><body>
 <div id="app">
-<header class="top">
-<div class="headlogo"><div class="logo" role="img" aria-label="YOVI Market"></div></div>
-<nav id="navigation"></nav>
-<div class="topEnd flex">
-<details id="more"><summary>Más ▾</summary><div>
-<a href="/">Productos</a><a href="/inventory.html">Inventario</a><a href="/store.html">Gestión de tienda</a><a href="/expenses.html">Gastos</a><a href="/reports.html">Reportes</a><a href="/settings.html">Configuración</a>
-<button id="changeKey" class="plain">Cambiar mi clave</button><label>Tema <select id="appearanceMode"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div></details>
-<span id="station" class="pos-local"></span>
-<span class="clock"></span><span class="separator"></span>
-<span class="identity flex"><span class="avatar"></span><b id="username"></b></span>
-<button class="iconbtn" id="lock" title="Bloquear caja" aria-label="Bloquear caja" data-icon="lock"></button>
-</div>
-</header>
+<header id="app-header" class="marketBar"></header>
 <main id="pos">
 <section class="paper ticket">
 <div class="ticketHead flex"><h2>Venta</h2><span id="cartCount"></span>
@@ -68,7 +56,7 @@
 <label>Repite la clave<input name="again" required type="password" maxlength="256"></label>
 <div class="error"></div><button class="primary">Guardar</button><button type="button" id="cancelKey">Cancelar</button></form></dialog>
 <dialog class="store-dialog" id="posDialog"></dialog>
-<script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script>
+<script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
 <script src="/js/slip.js"></script>
 <script src="/js/desktop-devices.js"></script><script src="/js/pos-devices.js"></script>
 <script src="/js/checkout.js"></script></body></html>

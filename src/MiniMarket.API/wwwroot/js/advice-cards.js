@@ -34,15 +34,15 @@
     if (/agot|falta|urgente|riesgo|escasez|critico/.test(label)) return ['coral','basket'];
     if (/suficiente|alcanza|disponible|cubiert/.test(label)) return ['green','grid'];
     if (/rotacion|proyeccion|tendencia|ventas|demanda/.test(label)) return ['blue','chart'];
-    if (/compra|repon|pedido|proveedor/.test(label)) return ['green','cart'];
+    if (/compra|repon|reposici|pedido|proveedor/.test(label)) return ['green','cart'];
     return ['purple','star'];
   }
-  window.renderAdvice = (target, query, text, mode = 'ready') => {
+  window.renderAdvice = (target, query, text, mode = 'ready', source = 'Gemini') => {
     const header = element('div','adviceHeading');
     const gem = element('span','gemIcon','✦');
     gem.setAttribute('aria-hidden','true');
     const titles = element('div','');
-    titles.append(element('span','gemLabel','Gemini'),element('h2','',query));
+    titles.append(element('span','gemLabel',source),element('h2','',query));
     header.append(gem,titles);
     const content = element('div','adviceDeck');
     if (mode === 'ready') {

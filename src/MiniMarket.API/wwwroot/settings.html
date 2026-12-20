@@ -8,14 +8,40 @@
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
   <link rel="stylesheet" href="/css/slip.css">
-</head>
+<link rel="stylesheet" href="/css/modules.css"></head>
 <body class="general-page settings-page">
-  <header class="topbar" id="app-header"></header>
+  <header id="app-header" class="marketBar"></header>
   <div class="layout">
-    <aside id="app-sidebar"></aside>
+    
     <main>
-      <header class="settings-heading"><h1>Configuración</h1><p>Dispositivos, apariencia y almacenamiento de la tienda.</p></header>
-      <div class="settings-grid">
+      <header class="settings-heading"><h1>Configuración</h1></header>
+      <div id="preferencesNav" class="prefTabs" hidden>
+        <a href="#general">General</a><a href="#gemini" id="geminiTab" hidden>Gemini</a>
+      </div>
+      <div id="gemini" class="settings-grid" hidden>
+        <section class="panel settings-card" id="consentPanel">
+          <h2>Consultas de YOVI IA</h2>
+          <label for="cloudPolicy">Envío de consultas a Google</label>
+          <select id="cloudPolicy">
+            <option value="ask">Preguntar antes de cada envío</option>
+            <option value="always">Permitir siempre para mi usuario en esta PC</option>
+            <option value="local">Solo análisis local</option>
+          </select>
+          <p>Al pulsar Preguntar, Gemini podrá recibir tu pregunta, hasta tres intercambios anteriores y datos de la tienda. Incluyen productos, costos, precios, importes de ventas, gastos por categoría, proveedores, compras, fiados y turnos.</p>
+          <p>El resumen excluye PIN, claves, teléfonos y nombres de clientes y cajeros. Evita escribir datos personales. Google puede usar el contenido del plan gratuito para mejorar sus productos.</p>
+          <p>La opción se puede cambiar aquí en cualquier momento. Las fotos y listas se autorizan por separado al inventariar.</p>
+          <output id="policyStatus" role="status"></output>
+          <a class="button secondary" href="/assistant.html">Abrir YOVI IA</a>
+        </section>
+        <section class="panel settings-card" id="setup"><h2>Conexión con Gemini <span id="apiStatus"></span></h2>
+<p>En Google AI Studio, entra a <b>aistudio.google.com/apikey</b> y crea una clave. La aplicación la guarda protegida en tu perfil de Windows, fuera de la base de datos.</p>
+<form id="saveKey" autocomplete="off"><input type="password" id="apiSecret" required minlength="16" maxlength="512" placeholder="Pega aquí tu clave de Google AI Studio" aria-label="Clave de API de Gemini" autocomplete="off" spellcheck="false">
+<button class="button">Guardar clave</button></form>
+<div class="keyActions"><button class="button secondary" id="testKey" disabled>Probar conexión</button><button class="button secondary" id="removeKey" hidden>Quitar clave guardada</button></div>
+<p>La prueba envía únicamente «Responde solo OK» a Google y puede consumir cuota. Revisa los límites de tu plan.</p><p id="keyMessage" role="status"></p>
+</section>
+      </div>
+      <div id="general" class="settings-grid">
         <section class="panel settings-card" id="updatesPanel" hidden>
           <h2>Actualizaciones · <span id="currentVersion"></span></h2>
           <label><input type="checkbox" id="autoUpdates"> Buscar y descargar al abrir YOVI Market</label>
@@ -95,7 +121,9 @@
         </section>
         <section class="panel settings-card">
           <h2>Apariencia</h2>
-          <p>Usa el selector Tema de la barra superior para cambiar entre Claro, Oscuro y Automático.</p>
+          <label for="appearanceMode">Tema de la interfaz</label>
+          <select id="appearanceMode"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
+          <label id="startSummary" hidden><input type="checkbox" id="onEntry"> Abrir el resumen de YOVI IA al iniciar sesión</label>
         </section>
         <section class="panel settings-card">
           <h2>Base de datos y respaldos</h2>
@@ -126,11 +154,12 @@
       </div>
     </main>
   </div>
-  <script src="/js/app-shell.js"></script>
+  <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script src="/js/desktop-devices.js"></script>
   <script src="/js/market-art.js"></script>
   <script src="/js/slip.js"></script>
   <script src="/js/settings.js"></script>
+  <script src="/js/gemini-settings.js"></script>
   <script src="/js/updates.js"></script>
   <script src="/js/network-settings.js"></script>
   <script src="/js/scanner-registration.js"></script>

@@ -2,7 +2,7 @@ param(
     [string]$Dotnet = 'dotnet',
     [string]$InnoCompiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
     [string]$WebViewInstaller,
-    [string]$Version = '2.2.1',
+    [string]$Version = '2.3.0',
     [switch]$IncludeReactPreview,
     [string]$LocalDotnetRuntime,
     [string]$RestoredArtifactsPath

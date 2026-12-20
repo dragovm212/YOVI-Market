@@ -1,21 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YOVI Market · Estadísticas</title><script src="/js/appearance.js"></script>
-<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/slip.css"></head><body>
+<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/slip.css"><link rel="stylesheet" href="/css/modules.css"></head><body>
 <div id="app">
-<header class="top">
-<div class="headlogo"><div class="logo" role="img" aria-label="YOVI Market"></div></div>
-<nav id="navigation"></nav>
-<div class="topEnd flex">
-<details id="more"><summary>Más ▾</summary><div>
-<a href="/">Productos</a><a href="/inventory.html">Inventario</a><a href="/store.html">Gestión de tienda</a><a href="/expenses.html">Gastos</a><a href="/reports.html">Reportes</a><a href="/settings.html">Configuración</a>
-<label>Tema <select id="appearanceMode"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div></details>
-<span id="station" class="pos-local"></span>
-<span class="clock"></span><span class="separator"></span>
-<span class="identity flex"><span class="avatar"></span><b id="username"></b></span>
-<button class="iconbtn" id="lock" title="Bloquear caja" aria-label="Bloquear caja" data-icon="lock"></button>
-</div>
-</header><main id="statistics" class="stats">
+<header id="app-header" class="marketBar"></header><main id="statistics" class="stats">
 <div class="statHead flex"><h1>Estadísticas</h1>
 <span class="live flex" id="live">Conectando…</span>
 <div class="spacer"></div><div class="flex tools"><label class="boxpick flex"><span data-icon="monitor"></span><select class="filter" aria-label="Caja en estadísticas"><option value="">Todas las cajas</option></select></label><button class="plain" id="reload">Actualizar</button></div></div>
@@ -33,5 +21,5 @@
 <div id="recent"></div>
 </section>
 </main>
-</div><script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script>
+</div><script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
 <script src="/js/slip.js"></script><script src="/js/statistics.js"></script></body></html>

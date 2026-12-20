@@ -7,11 +7,14 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
-<link rel="stylesheet" href="/css/slip.css"></head>
+<link rel="stylesheet" href="/css/slip.css"><link rel="stylesheet" href="/css/modules.css"></head>
 <body class="general-page sales-page">
-  <header class="topbar" id="app-header"></header>
-  <div class="layout"><aside id="app-sidebar"></aside>
+  <header id="app-header" class="marketBar"></header>
+  <div class="layout">
     <main>
+      <div class="heading"><div><h1>Historial de ventas</h1><div class="muted">Consulta las ventas recientes y vuelve a imprimir un recibo interno.</div></div><a class="button" href="/pos.html">＋ Nueva venta</a></div>
+      <section class="cards"><div class="card"><div class="card-label">Ventas de hoy</div><div class="card-value" id="todayCount">—</div></div><div class="card"><div class="card-label">Ingresos de hoy</div><div class="card-value" id="todayTotal">S/ 0.00</div></div><div class="card"><div class="card-label">Ventas guardadas</div><div class="card-value" id="allCount">—</div></div></section>
+      <section class="panel"><div class="toolbar"><div class="search"><input id="search" type="search" placeholder="Buscar por número o método de pago"></div><span class="pill" id="salesCount">Cargando…</span></div><div class="table-wrap"><table><thead><tr><th>VENTA</th><th>FECHA Y HORA</th><th>PRODUCTOS</th><th>MÉTODO DE PAGO</th><th>TOTAL</th><th>RECIBO</th></tr></thead><tbody id="salesRows"></tbody></table></div></section>
       <details class="panel" id="cashClosing" hidden>
         <summary>Cierre de caja de hoy</summary>
         <p id="cashExpected"></p>
@@ -20,11 +23,9 @@
           <button class="button" type="submit">Registrar cierre</button>
         </form>
         <p id="closingStatus" role="status"></p>
-      </details><div class="heading"><div><h1>Historial de ventas</h1><div class="muted">Consulta las ventas recientes y vuelve a imprimir un recibo interno.</div></div><a class="button" href="/pos.html">＋ Nueva venta</a></div>
-      <section class="cards"><div class="card"><div class="card-label">Ventas de hoy</div><div class="card-value" id="todayCount">—</div></div><div class="card"><div class="card-label">Ingresos de hoy</div><div class="card-value" id="todayTotal">S/ 0.00</div></div><div class="card"><div class="card-label">Ventas guardadas</div><div class="card-value" id="allCount">—</div></div></section>
-      <section class="panel"><div class="toolbar"><div class="search"><input id="search" type="search" placeholder="Buscar por número o método de pago"></div><span class="pill" id="salesCount">Cargando…</span></div><div class="table-wrap"><table><thead><tr><th>VENTA</th><th>FECHA Y HORA</th><th>PRODUCTOS</th><th>MÉTODO DE PAGO</th><th>TOTAL</th><th>RECIBO</th></tr></thead><tbody id="salesRows"></tbody></table></div></section>
+      </details>
     </main></div>
-  <script src="/js/app-shell.js"></script>
+  <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script src="/js/market-art.js"></script><script src="/js/slip.js"></script>
   <script>
     let sales = [];

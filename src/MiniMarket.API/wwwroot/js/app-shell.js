@@ -1,138 +1,100 @@
-const sections = [
-  ['/pos.html', 'Punto de venta', '▤'],
-  ['/', 'Productos', '◇'],
-  ['/inventory.html', 'Inventario', '▦'],
-  ['/sales.html', 'Historial de ventas', '↗'],
-  ['/statistics.html', 'Estadísticas', '◷'],
-  ['/assistant.html', 'YOVI IA', '✦'],
-  ['/store.html', 'Gestión de tienda', '▣'],
-  ['/expenses.html', 'Gastos', '−'],
-  ['/reports.html', 'Reportes', '▥'],
-  ['/settings.html', 'Configuración', '⚙']
-];
-
-const currentPath = location.pathname === '/index.html' ? '/' : location.pathname;
-const sidebar = document.querySelector('#app-sidebar');
-const navigation = document.createElement('nav');
-navigation.setAttribute('aria-label', 'Módulos de YOVI Market');
-for (const [path, label, icon] of sections) {
-  const link = document.createElement('a');
-  link.className = 'nav';
-  link.href = path;
-  if (currentPath === path) {
-    link.classList.add('active');
-    link.setAttribute('aria-current', 'page');
+// Shared by the till, management pages and the assistant. StoreAccess enforces permissions on the API.
+(() => {
+  const host = document.getElementById('app-header');
+  const modules = [
+    ['pos','Caja'], ['sales','Ventas'], ['index','Productos'], ['inventory','Inventario'],
+    ['count','Conteo'], ['purchases','Compras'], ['suppliers','Proveedores'], ['expenses','Gastos'],
+    ['debts','Fiados'], ['prices','Precios'], ['statistics','Estadísticas'], ['reports','Reportes'],
+    ['operators','Usuarios'], ['assistant','YOVI IA']
+  ];
+  const storeViews = ['purchases','suppliers','debts','prices','operators'];
+  const path = location.pathname.split('/').pop().replace(/\.html$/,'') || 'index';
+  const view = new URLSearchParams(location.search).get('view');
+  const active = path === 'store' ? (storeViews.includes(view) ? view : 'purchases') : path;
+  document.body.dataset.module = active;
+  if (path === 'store') {
+    const label = modules.find(([key]) => key === active)[1];
+    document.getElementById('moduleTitle').textContent = label;
+    document.title = 'YOVI Market · ' + label;
   }
-
-  const symbol = document.createElement('b');
-  symbol.setAttribute('aria-hidden', 'true');
-  symbol.textContent = icon;
-  link.append(symbol, label);
-  navigation.append(link);
-}
-sidebar.append(navigation);
-
-fetch('/ui/index.html', { method: 'HEAD' }).then(response => {
-  if (response.ok && !response.redirected) {
-    const preview = document.createElement('a');
-    preview.className = 'nav';
-    preview.href = '/ui/index.html';
-    preview.textContent = 'Vista React';
-    navigation.append(preview);
-  }
-}).catch(() => {});
-
-document.querySelector('#app-header').innerHTML =
-  '<a class="brand" href="/" aria-label="YOVI Market, productos"><img class="brand-logo" src="/yovi-logo.png" alt=""> YOVI Market</a>' +
-  '<div class="topbar-actions"><label class="appearance-control" for="appearanceMode"><span>Tema</span> ' +
-  '<select id="appearanceMode" aria-label="Tema de la interfaz"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>' +
-  '<a class="cashier-shortcut" href="/pos.html">Ir a caja <span aria-hidden="true">↗</span></a></div>';
-
-const appearanceMode = document.querySelector('#appearanceMode');
-appearanceMode.value = marketAppearance.mode;
-appearanceMode.addEventListener('change', () => marketAppearance.setMode(appearanceMode.value));
-
-window.marketFormat = {
-  money: value => 'S/ ' + Number(value).toFixed(2),
-  escapeHtml: value => String(value ?? '').replace(/[&<>"']/g, char =>
-    ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[char])
-};
-
-
-window.marketPreferences = {
-  get(key, fallback) {
-    try { return localStorage.getItem('yovi.' + key) ?? fallback; }
-    catch { return fallback; }
-  },
-  set(key, value) {
-    try { localStorage.setItem('yovi.' + key, value); return true; }
-    catch { return false; }
-  }
-};
-
-document.documentElement.dataset.paper = marketPreferences.get('paper', '80');
-
-if (window.chrome?.webview) {
-  fetch('/api/settings/network').then(response => response.ok ? response.json() : null)
-    .then(network => {
-      if (network?.role !== 'caja') return;
-      const allowed = new Set(['/pos.html', '/sales.html', '/settings.html']);
-      for (const link of navigation.querySelectorAll('a')) {
-        if (!allowed.has(new URL(link.href).pathname)) link.remove();
-      }
-      document.querySelector('#app-header .brand').href = '/pos.html';
-      document.querySelector('#app-header .brand').setAttribute('aria-label', 'YOVI Market, punto de venta');
-    }).catch(() => {});
-}
-
-window.storeApi = async function(path, body) {
-  const options = body === undefined ? { cache: 'no-store' } : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+  const symbols = {
+    pos:icon('M2 3h3l3 13h11l3-10H6 M9 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0'),
+    sales:icon('M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2z M9 9h6 M9 13h5'),
+    statistics:icon('M3 3v17h18 M7 14l4-5 3 2 6-7 M16 4h4v4'),
+    assistant:icon('M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z')
   };
-  const response = await fetch('/api/' + path, options);
-  if (response.status === 401) requestLogin();
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw Error(result.message || 'No se pudo completar la operación.');
-  return result;
-};
-
-window.paymentSummary = sale => {
-  const { money, escapeHtml } = marketFormat;
-  const details = [];
-  if (sale.subtotal > sale.total) details.push('Descuento ' + money(sale.subtotal - sale.total));
-  if (sale.cash > 0) details.push('Efectivo ' + money(sale.cash));
-  if (sale.card > 0) details.push('Tarjeta ' + money(sale.card));
-  if (sale.wallet > 0) details.push((sale.walletKind || 'Yape / Plin') + ' ' + money(sale.wallet));
-  if (sale.customer) details.push('Fiado a ' + escapeHtml(sale.customer) + ' · ' + money(sale.total));
-  if (sale.paymentMethod === 1 || sale.cash > 0)
-    details.push('Efectivo recibido ' + money((sale.cash ?? sale.total) + sale.change), 'Vuelto ' + money(sale.change));
-  if (sale.cashier) details.push('Atendió ' + escapeHtml(sale.cashier));
-  return details.join('<br>');
-};
-
-function requestLogin() { location.replace('/login.html'); }
-
-window.storeSession = storeApi('session').then(session => {
-  if (!session.name) { requestLogin(); return session; }
-  if (session.name) {
-    const logout = document.createElement('button');
-    logout.className = 'small utility';
-    logout.textContent = 'Salir · ' + session.name;
-    logout.onclick = async () => {
-      await storeApi('session/logout', {});
-      requestLogin();
-    };
-    document.querySelector('.topbar-actions').prepend(logout);
+  const gear = icon('M10 2h4l.55 2.7 1.8 1 2.6-.8 2 3.4-2 1.9v3.6l2 1.9-2 3.4-2.6-.8-1.8 1L14 22h-4l-.55-2.7-1.8-1-2.6.8-2-3.4 2-1.9v-3.6l-2-1.9 2-3.4 2.6.8 1.8-1z M15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0');
+  const key = icon('M10 14a5.5 5.5 0 1 0-1.4-1.4L2 19v3h4v-3h3v-3z M15 8h.01');
+  const lock = icon('M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2');
+  const arrow = icon('M9 5l7 7-7 7');
+  host.innerHTML =
+    '<a class="marketHome" href="/pos.html" aria-label="Ir a caja"><img alt="YOVI Market" src="/yovi-logo.png"></a>' +
+    '<div class="moduleRail"><button class="railBack" aria-label="Pestañas anteriores">'+arrow+'</button>' +
+    '<nav id="navigation" aria-label="Secciones de YOVI Market"></nav>' +
+    '<button class="railNext" aria-label="Pestañas siguientes">'+arrow+'</button></div>' +
+    '<div class="marketTools"><span class="marketIdentity"><b id="username"></b><span class="pos-local" id="station"></span></span>' +
+    '<time class="clock"></time>' +
+    (active === 'pos' ? '<button id="changeKey" title="Cambiar mi clave" aria-label="Cambiar mi clave">'+key+'</button>' : '') +
+    '<a href="/settings.html" title="Configuración" aria-label="Configuración" id="settingsGear" hidden>'+gear+'</a>' +
+    '<button id="lock" title="Bloquear caja" aria-label="Bloquear caja">'+lock+'</button></div>';
+  const nav = host.querySelector('nav');
+  const rail = nav.parentElement;
+  const prev = rail.querySelector('.railBack'), next = rail.querySelector('.railNext');
+  function arrows() {
+    prev.disabled = nav.scrollLeft < 2;
+    next.disabled = nav.scrollWidth - nav.scrollLeft - nav.clientWidth < 2;
   }
-  if (session.cashier) {
-    const allowed = ['/pos.html', '/sales.html'];
-    if (session.station !== 'P0001') allowed.push('/settings.html');
-    navigation.querySelectorAll('a').forEach(link => {
-      if (!allowed.includes(link.getAttribute('href'))) link.remove();
-    });
-    if (!allowed.includes(currentPath)) location.replace('/pos.html');
-    document.querySelector('.brand').href = '/pos.html';
-    if (session.station === 'P0001') document.querySelector('.pos-banner-links a')?.remove();
+  function fit() {
+    rail.classList.toggle('overflowing',nav.scrollWidth > rail.clientWidth + 1);
+    const here = nav.querySelector('[aria-current]');
+    if (here) {
+      const a = here.getBoundingClientRect(), r = nav.getBoundingClientRect();
+      if (a.left < r.left || a.right > r.right) nav.scrollLeft += a.left-r.left - (r.width-a.width)/2;
+    }
+    arrows();
   }
-  return session;
-}).catch(() => null);
+  prev.onclick = () => nav.scrollBy({left:-nav.clientWidth*.8, behavior:'smooth'});
+  next.onclick = () => nav.scrollBy({left:nav.clientWidth*.8, behavior:'smooth'});
+  nav.addEventListener('scroll',arrows);
+  nav.addEventListener('wheel',e => {
+    if (!rail.classList.contains('overflowing') || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey) return;
+    const before=nav.scrollLeft;
+    nav.scrollLeft+=e.deltaY;
+    if (before!==nav.scrollLeft) e.preventDefault();
+  },{passive:false});
+  host.querySelector('#lock').onclick=async()=>{
+    try { await storeApi('session/logout',{}); } finally { requestLogin(); }
+  };
+  window.storeSession = storeApi('session').then(session => {
+    if (!session.name) { requestLogin(); return null; }
+    const settings = !session.cashier || session.station !== 'P0001';
+    const allowed = modules.filter(([k])=> !session.cashier || k==='pos' || k==='sales');
+    if (!allowed.some(([k])=>k===active) && !(settings && active==='settings')) {
+      location.replace('/pos.html'); return null;
+    }
+    for (const [k,label] of allowed) {
+      const a = document.createElement('a');
+      a.href = storeViews.includes(k) ? '/store.html?view='+k : k==='index' ? '/' : '/'+k+'.html';
+      a.dataset.module=k;
+      if(symbols[k])a.innerHTML=symbols[k];
+      a.append(label);
+      if (k===active) a.setAttribute('aria-current','page');
+      nav.append(a);
+    }
+    const config=host.querySelector('#settingsGear');
+    config.hidden=!settings;
+    if (active==='settings') config.setAttribute('aria-current','page');
+    host.querySelector('#username').textContent=session.name;
+    host.querySelector('#station').textContent='Caja '+session.station;
+    host.querySelector('#lock').title='Bloquear · '+session.name+' · '+session.station;
+    const clock=host.querySelector('time');
+    const tick=()=>clock.textContent=new Date().toLocaleTimeString('es-PE',{hourCycle:'h23'});
+    tick(); setInterval(tick,1000);
+    new ResizeObserver(fit).observe(rail);
+    document.fonts.ready.then(fit);
+    fit();
+    return session;
+  }).catch(()=>{ host.querySelector('#station').textContent='Sin conexión'; return null; });
+  addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
+})();

@@ -63,7 +63,7 @@
      await storeApi('session/login',data);
      marketPreferences.set('users',JSON.stringify([...new Set([data.name,...users])].slice(0,12)));
      const session=await storeApi('session');
-     location.replace(!session.cashier && marketPreferences.get('summary.'+data.name,'')==='1'?'/assistant.html':'/pos.html');
+     location.replace(!session.cashier && marketPreferences.get('summary.'+data.name,'')==='1'?'/assistant.html#resumen':'/pos.html');
    }catch(error){
      note(error.message);password.value=repeat.value='';password.focus();
      $('submit').disabled=false;

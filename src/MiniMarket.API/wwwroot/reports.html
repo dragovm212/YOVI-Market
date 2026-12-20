@@ -7,10 +7,10 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
-</head>
+<link rel="stylesheet" href="/css/modules.css"></head>
 <body class="general-page reports-page">
-  <header class="topbar" id="app-header"></header>
-  <div class="layout"><aside id="app-sidebar"></aside>
+  <header id="app-header" class="marketBar"></header>
+  <div class="layout">
     <main><div class="heading"><div><h1>Reportes</h1><div class="muted">Consulta resultados recientes y descarga hojas de cálculo para Excel.</div></div></div>
       <section class="panel"><h2>Resumen del periodo</h2><div class="muted">Ventas y utilidad bruta estimada para las fechas elegidas.</div><div class="store-tabs"><button class="utility" data-period="day">Hoy</button><button class="utility" data-period="week">Esta semana</button><button class="utility" data-period="month">Este mes</button></div><div class="filters"><div class="field"><label for="fromDate">Desde</label><input id="fromDate" type="date"></div><div class="field"><label for="toDate">Hasta</label><input id="toDate" type="date"></div><button class="button" id="refresh">Actualizar resumen</button></div><div class="error" id="error"></div></section>
       <section class="cards summary-cards"><div class="card"><div class="card-label">Ventas del periodo</div><div class="card-value" id="salesCount">—</div></div><div class="card"><div class="card-label">Ventas con fiados incluidos</div><div class="card-value" id="revenue">S/ 0.00</div></div><div class="card"><div class="card-label">Gastos registrados</div><div class="card-value" id="expensesTotal">S/ 0.00</div></div><div class="card"><div class="card-label">Utilidad neta estimada</div><div class="card-value" id="netProfit">S/ 0.00</div></div></section>
@@ -19,7 +19,7 @@
       <section class="reports-grid"><article class="report-card"><div class="report-icon">XLSX</div><h2>Reporte de ventas</h2><p>Detalle por producto con fecha, cantidades, precio, costo, venta, utilidad bruta y forma de pago.</p><button class="button" id="exportSales">Descargar Excel de ventas</button></article><article class="report-card"><div class="report-icon">−</div><h2>Reporte de gastos</h2><p>Detalle de los gastos registrados en el periodo seleccionado, agrupables por categoría en Excel.</p><button class="button" id="exportExpenses">Descargar Excel de gastos</button></article><article class="report-card"><div class="report-icon">▤</div><h2>Inventario actual</h2><p>Catálogo activo con códigos, precios, costos, existencias y valor del inventario al costo.</p><button class="button secondary" id="exportInventory">Descargar Excel de inventario</button></article></section>
       <div class="note"><strong>Utilidad neta estimada:</strong> ingresos menos costo de los productos vendidos y gastos registrados. Es un reporte administrativo; no incluye cálculo tributario ni reemplaza la contabilidad formal.</div>
     </main></div>
-  <script src="/js/app-shell.js"></script>
+  <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script>
     const money = marketFormat.money;
     const todayLocal = new Date();

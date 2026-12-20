@@ -1,55 +1,80 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YOVI Market · YOVI IA</title><script src="/js/appearance.js"></script>
-<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"></head><body>
+<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/modules.css"><link rel="stylesheet" href="/css/assistant.css"></head><body>
 <div id="app">
-<header class="top">
-<div class="headlogo"><div class="logo" role="img" aria-label="YOVI Market"></div></div>
-<nav id="navigation"></nav>
-<div class="topEnd flex">
-<details id="more"><summary>Más ▾</summary><div>
-<a href="/">Productos</a><a href="/inventory.html">Inventario</a><a href="/store.html">Gestión de tienda</a><a href="/expenses.html">Gastos</a><a href="/reports.html">Reportes</a><a href="/settings.html">Configuración</a>
-<label>Tema <select id="appearanceMode"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div></details>
-<span id="station" class="pos-local"></span>
-<span class="clock"></span><span class="separator"></span>
-<span class="identity flex"><span class="avatar"></span><b id="username"></b></span>
-<button class="iconbtn" id="lock" title="Bloquear caja" aria-label="Bloquear caja" data-icon="lock"></button>
-</div>
-</header>
-<main class="stats advice">
-<div class="statHead flex"><h1>YOVI IA</h1><span class="live flex">Análisis local</span><div class="spacer"></div><button class="plain" id="update">Actualizar</button></div>
-<div id="checks" aria-label="Estado del inventario"></div>
-<section class="paper" id="priority"><h2>Qué revisar hoy</h2><div id="todayAdvice" role="status">Consultando el inventario…</div></section>
-<section class="paper countAccess"><div><h2>Inventario asistido</h2>
-<p>Compara un conteo físico o registra la mercadería recibida. También puedes leer la foto de una lista con Gemini.</p></div>
-<button class="solid" onclick="location.assign('/count.html')">Inventariar</button></section>
-<details class="paper" id="setup"><summary>Configurar Gemini <span id="apiStatus"></span></summary>
-<p>En Google AI Studio, entra a <b>aistudio.google.com/apikey</b> y crea una clave. La aplicación la guarda protegida en tu perfil de Windows, fuera de la base de datos. Solo se usará al pulsar Probar o al autorizar una consulta.</p>
-<form id="saveKey" autocomplete="off"><input type="password" id="apiSecret" required minlength="16" maxlength="512" placeholder="Pega aquí tu clave de Google AI Studio" aria-label="Clave de API de Gemini" autocomplete="off" spellcheck="false">
-<button class="solid">Guardar clave</button></form>
-<div class="keyActions"><button class="plain" id="testKey" disabled>Probar conexión</button><button class="plain" id="removeKey" hidden>Quitar clave guardada</button></div>
-<p>La prueba envía únicamente «Responde solo OK» a Google y puede consumir cuota. Revisa los límites de tu plan.</p><p id="keyMessage" role="status"></p>
-</details>
-<section class="paper" id="insight"><h2>Resumen de tu tienda</h2><div id="summary" aria-live="polite">Cargando…</div>
-<label><input type="checkbox" id="onEntry"> Ver este resumen al iniciar sesión</label></section>
-<div class="analysisGrid"><section class="paper"><div class="flex"><h2 id="title">Reposición sugerida</h2><div class="spacer"></div><button class="plain" id="showAll">Ver todo</button></div>
-<input id="lookup" type="search" placeholder="Filtra por producto, código o categoría" aria-label="Filtrar productos">
-<label>Días de entrega <input type="number" min="1" max="60" value="3" step="1" id="lead"></label>
-<p id="basis"></p>
-<div class="planScroll"><table><thead><tr><th>Producto</th><th>Stock</th><th>Mínimo</th><th>Vendido</th><th>Cobertura</th><th>Pedir</th></tr></thead><tbody id="plans"></tbody></table></div></section>
-<section class="paper"><h2>Consulta al asistente</h2>
-<div id="ideas"><button class="plain">¿Qué falta?</button><button class="plain">¿Qué alcanza?</button><button class="plain">¿Qué vence pronto?</button><button class="plain">¿Qué no se vende?</button><button class="plain">¿Qué categorías me faltan?</button></div>
-<form id="chat"><label>Pregunta sobre tu negocio<input id="question" maxlength="750" placeholder="¿Qué productos debo reponer?" required></label>
-<button class="solid" id="analyze">Analizar en YOVI</button></form>
-<div id="answer" aria-live="polite"></div>
-<details id="gemini"><summary>Ampliar con Gemini · opcional</summary>
-<p id="availability"></p><p>Para pedir una explicación personalizada se enviarán la pregunta y el resumen visible. No incluyas datos personales. Google puede usar contenido del plan gratuito para mejorar sus productos.</p>
-<label id="followBox" hidden><input type="checkbox" id="follow"> Incluir la respuesta anterior para continuar</label>
-<details id="dataDetails"><summary>Revisar lo que recibirá Google</summary><pre id="preview"></pre></details>
-<label><input type="checkbox" id="allow"> Autorizo este envío a Google</label>
-<button id="ask" class="solid" disabled>Consultar Gemini</button></details>
-</section></div>
-<section id="reply" aria-live="polite" aria-atomic="true" aria-label="Sugerencias de Gemini"></section>
+<header id="app-header" class="marketBar"></header>
+<main class="advisor">
+  <div class="aiRow aiTitle">
+    <h1>YOVI IA</h1>
+    <a class="sourceLink" id="availability" href="/settings.html#gemini">Configurar Gemini</a>
+  </div>
+  <div class="aiTabs" aria-label="Vistas de YOVI IA">
+    <a href="#consultas">Consultas</a><a href="#reposicion">Reposición</a><a href="#resumen">Resumen de hoy</a>
+  </div>
+  <p role="alert" id="loadError" hidden></p>
+  <section id="consultas">
+    <div class="conversation">
+      <div class="aiRow">
+        <h2 id="chatTitle">¿Qué quieres revisar?</h2>
+        <button type="button" id="resetChat" hidden>Nueva consulta</button>
+      </div>
+      <form id="chat">
+        <div class="questionBox">
+          <textarea id="question" required maxlength="750" rows="2" placeholder="Ej. ¿Qué productos se están vendiendo más y cuánto debo pedir?" aria-label="Pregunta sobre tu tienda"></textarea>
+          <span class="queryTools">
+            <select id="engine" aria-label="Asistente"><option value="local">YOVI local</option><option value="gemini" disabled>Gemini</option></select>
+            <select id="period" aria-label="Periodo de la consulta">
+              <option value="auto">Fecha automática</option><option value="today">Hoy</option>
+              <option value="yesterday">Ayer</option><option value="week">Últimos 7 días</option>
+              <option value="month">Este mes</option><option value="custom">Elegir fechas</option>
+            </select>
+            <button class="solid" id="ask" disabled>Preguntar <span aria-hidden="true">↑</span></button>
+          </span>
+        </div>
+        <div class="aiRow" id="range" hidden><label>Desde <input type="date" id="from"></label>
+          <label>Hasta <input type="date" id="to"></label></div>
+      </form>
+      <div id="ideas">
+        <button>¿Qué falta?</button><button>¿Qué vendí hoy?</button>
+        <button>¿Cuánto gasté este mes?</button><button>¿A qué proveedor compré más?</button>
+      </div>
+      <div class="aiRow privacy"><span id="policyNote"></span><a href="/settings.html#gemini">Preferencias</a></div>
+      <details id="thread" hidden><summary>Preguntas anteriores</summary><div id="threadLog"></div></details>
+    </div>
+    <div id="reply" aria-live="polite" aria-atomic="true"></div>
+    <div class="aiRow" id="answerMeta" hidden>
+      <span id="scope"></span><button type="button" id="review">Ver datos usados</button>
+    </div>
+  </section>
+  <section id="reposicion" class="aiPanel" hidden>
+    <div class="aiRow"><h2>Reposición sugerida</h2><a href="/count.html">Inventariar</a></div>
+    <div class="aiRow stockTools">
+      <input type="search" id="lookup" placeholder="Buscar producto, código o categoría" aria-label="Buscar en reposición">
+      <label>Días de entrega <input id="lead" type="number" min="1" max="60" value="3" required></label>
+      <button class="plain" id="update">Actualizar</button>
+    </div>
+    <div id="checks" aria-label="Filtrar por estado"></div>
+    <div class="planScroll">
+      <table><thead><tr><th>Producto</th><th>Stock</th><th>Mínimo</th><th>Vendido hoy</th><th>Últimos 28 días</th><th>Cobertura</th><th>Pedir</th></tr></thead><tbody id="plans"></tbody></table>
+    </div>
+    <details><summary>Cómo se calcula el pedido</summary><p>Se considera el stock mínimo y la demanda durante el plazo de entrega. Se usan hasta 28 días completos, sin incluir hoy. Con menos de 7 días de historial se usa solo el mínimo. Se señalan vencimientos pasados y de los próximos 14 días.</p></details>
+  </section>
+  <section id="resumen" class="aiPanel" hidden>
+    <div class="aiRow"><h2>Tu tienda hoy</h2><button id="refreshDay" class="plain">Actualizar</button></div>
+    <div id="dayTotals"></div>
+    <h3>Qué revisar hoy</h3><p id="todayAdvice" role="status"></p>
+    <div class="aiRow"><a href="#reposicion">Revisar reposición →</a><a href="/statistics.html">Abrir estadísticas →</a></div>
+  </section>
 </main></div>
-<script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script>
+<dialog id="approval" aria-labelledby="approveTitle">
+  <h2 id="approveTitle">Consultar con Gemini</h2>
+  <p id="explain"></p>
+  <details id="dataDetails"><summary>Ver el contenido de la consulta</summary><pre id="preview"></pre></details>
+  <p id="warning">Evita incluir datos personales. Google puede usar el contenido del plan gratuito para mejorar sus productos.</p>
+  <a id="prefs" href="/settings.html#gemini">Cambiar el permiso en Configuración</a>
+  <div class="aiRow"><button class="plain" id="cancelSend" autofocus>Cancelar</button>
+    <button class="solid" id="sendOnce">Enviar a Gemini</button></div>
+</dialog>
+<script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
 <script src="/js/advice-cards.js"></script><script src="/js/assistant.js"></script></body></html>

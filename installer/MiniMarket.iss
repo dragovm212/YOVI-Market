@@ -2,7 +2,7 @@
   #define PublishDir "..\work\desktop-publish"
 #endif
 #ifndef AppVersion
-  #define AppVersion "2.2.1"
+  #define AppVersion "2.3.0"
 #endif
 
 [Setup]

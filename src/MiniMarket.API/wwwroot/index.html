@@ -7,11 +7,11 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
-</head>
+<link rel="stylesheet" href="/css/modules.css"></head>
 <body class="general-page products-page">
-  <header class="topbar" id="app-header"></header>
+  <header id="app-header" class="marketBar"></header>
   <div class="layout">
-    <aside id="app-sidebar"></aside>
+    
     <main>
       <div class="breadcrumb">INICIO&nbsp; / &nbsp;CATÁLOGO</div>
       <div class="heading"><div><h1>Productos</h1><div class="muted">Administra el catálogo, los precios y el stock de tu tienda.</div></div><button class="primary" id="addButton">＋&nbsp; Agregar producto</button></div>
@@ -47,7 +47,7 @@
       <div class="field"><label for="minimumStock">Avisar cuando llegue a *</label><input id="minimumStock" type="number" min="0" step="1" required value="5"></div>
     </div><div class="message" id="formMessage"></div><div class="modal-actions"><button type="button" class="secondary" id="cancelButton">Cancelar</button><button class="primary" type="submit" id="saveButton">Guardar producto</button></div></form>
   </section></div>
-  <script src="/js/app-shell.js"></script>
+  <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script src="/js/catalog.js"></script>
   <script>
     const body = document.querySelector('#productsBody');

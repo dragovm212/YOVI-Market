@@ -1,0 +1,82 @@
+.advisor{max-width:1310px;margin:auto;padding:clamp(18px,2.4vw,36px);display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.aiRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.advisor a,.advisor summary,.advisor #review,.advisor #resetChat,#approval :is(a,summary){text-decoration:none;color:var(--bar-on);font-weight:600;cursor:pointer;font-size:14px}
+.advisor :is(h2,h3),#approval h2{letter-spacing:-.02em}
+.advisor h2{font-size:clamp(20px,1.7vw,25px);line-height:1.32}
+.aiTitle h1{font-size:clamp(26px,2.1vw,34px)}
+.advisor .sourceLink{font-weight:500;color:var(--muted);display:flex;gap:8px;align-items:center}
+.sourceLink:before{content:'';width:7px;height:7px;display:block;background:currentColor;border-radius:50%}
+.sourceLink[data-ready=true]:before{background:var(--green)}
+.aiTabs{display:flex;gap:clamp(16px,2.8vw,36px);border-bottom:1px solid var(--rule);overflow:auto;scrollbar-width:none}
+.advisor .aiTabs a:not([aria-current]),.advisor .sourceLink:not(:hover){color:var(--muted)}
+.advisor .aiTabs a{padding:3px 0 13px;border-bottom:3px solid transparent;white-space:nowrap;color:var(--muted);font-size:15px}
+.advisor .aiTabs a[aria-current]{color:var(--bar-on);border-color:currentColor}
+#consultas{max-width:1000px;width:100%;margin:clamp(2px,2vh,24px) auto 40px}
+.conversation,.aiPanel,#reply:not(:empty){background:var(--paper);border:1px solid var(--rule);border-radius:17px;padding:clamp(18px,2.3vw,32px);box-shadow:0 3px 12px #14273a04}
+.conversation,.aiPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:19px}
+.questionBox{border-radius:13px;border:1px solid color-mix(in srgb,var(--muted) 48%,var(--rule));padding:15px 16px 12px;background:var(--bg)}
+.questionBox:focus-within{border-color:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 12%,transparent)}
+#question{width:100%;font:400 17px/1.5 'Segoe UI',sans-serif;color:var(--ink);background:transparent;min-height:62px;max-height:24vh;resize:vertical;border:0;outline:none;padding:0}
+#question::placeholder,.advisor input::placeholder{color:var(--muted);opacity:.94}
+.queryTools,#ideas,#checks{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.queryTools{margin-top:10px}
+.queryTools select,.advisor input,#ideas button,#checks button{font-size:14px;border:1px solid var(--rule);border-radius:9px;padding:9px 12px;color:var(--ink);background:var(--paper);max-width:100%}
+.queryTools select{cursor:pointer;font-weight:550;padding:8px}
+#ask{margin-left:auto;display:inline-flex;align-items:center;gap:12px;font-size:15px;padding-inline:18px}
+#ask span{font:600 20px 'Segoe UI',sans-serif}
+#range{margin-top:14px;justify-content:flex-start}
+#ideas button{font-size:14px;color:var(--ink);padding:8px 12px}
+#ideas button:hover,#checks button:is(:hover,[aria-pressed=true]){color:var(--bar-on);border-color:var(--bar-on);background:var(--bar-tint)}
+.privacy,#answerMeta,.aiPanel p,#approval p,#threadLog p{color:var(--muted);font-size:14px;line-height:1.55}
+.privacy{padding-top:16px;border-top:1px solid var(--rule)}
+#threadLog{display:grid;gap:7px;margin-top:12px;overflow-wrap:anywhere}
+#threadLog p{white-space:pre-line;margin-bottom:8px}
+#reply:not(:empty){margin-top:18px;scroll-margin-top:calc(var(--bar) + 14px);overflow-wrap:anywhere}
+.adviceHeading{display:flex;gap:12px;align-items:center}
+.gemIcon{display:grid;place-items:center;width:38px;height:38px;font:24px/1 'Segoe UI Symbol',sans-serif;background:var(--bar-tint);color:var(--bar-on);border-radius:12px;flex:none}
+.gemLabel{font:600 13px 'Segoe UI',sans-serif;color:var(--bar-on)}
+.adviceHeading h2{font-size:19px;margin-top:3px}
+.adviceCard{padding:17px 0;border-top:1px solid var(--rule);display:grid;gap:5px}
+.adviceDeck{margin-top:18px}
+.adviceCard:last-child{padding-bottom:0}
+.adviceCard h3{display:flex;gap:9px;align-items:center;font-size:16px}
+.adviceGlyph{display:inline-flex;color:var(--bar-on)}.adviceGlyph svg{width:17px;height:17px}
+.adviceCard p,.adviceMessage{font-size:15px;line-height:1.55;color:var(--ink)}
+#answerMeta{margin:10px 5px}
+#approval{width:min(610px,94vw);background:var(--paper);color:var(--ink);padding:24px;max-height:90dvh}
+#approval>*+*{margin-top:17px;display:block}
+#approval .aiRow{display:flex;justify-content:flex-end}
+#preview{font:13px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;background:var(--bg);padding:12px;border-radius:9px}
+.stockTools{justify-content:flex-start}
+#lookup{flex:1;min-width:min(280px,100%)}
+#lead{width:75px;margin-left:6px}
+#checks b{margin-left:6px;font-variant-numeric:tabular-nums}
+.planScroll{overflow:auto;max-height:60vh}
+.advisor table{width:100%;border-collapse:collapse;font-size:14px}
+.advisor th,.advisor td{text-align:right;white-space:nowrap;padding:13px 10px;border-bottom:1px solid var(--rule)}
+.advisor th{position:sticky;top:0;color:var(--muted);font-weight:600;background:var(--paper)}
+.advisor :is(th,td):first-child{text-align:left;white-space:normal;min-width:160px;overflow-wrap:anywhere}
+#plans small{display:block;color:var(--muted);font-size:13px}
+#dayTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+#dayTotals span{display:grid;gap:5px;color:var(--muted);font-size:14px}
+#dayTotals b{font-size:23px;font-weight:650;color:var(--ink)}
+#todayAdvice{white-space:pre-line;font-size:16px;color:var(--ink);line-height:1.8;overflow-wrap:anywhere}
+@media(max-width:635px){
+ .advisor{padding:15px 11px;gap:15px}.advisor .aiTabs a{font-size:14px}
+ #consultas{margin-top:0}.conversation,.aiPanel,#reply:not(:empty){padding:16px;gap:14px}
+ .questionBox{padding:12px}.queryTools select{font-size:13px;flex:1;padding:8px 5px}
+ #ask{width:100%;justify-content:center}
+ #ideas{gap:7px}#ideas button{font-size:13px}
+}
+#consultas:has(#reply:not(:empty)){margin-top:0}
+#consultas:has(#reply:not(:empty)) .conversation{padding-block:19px;gap:12px}
+#consultas:has(#reply:not(:empty)) .privacy{border:0;padding-top:0}
+#consultas:has(#reply:not(:empty)) #question{min-height:36px;height:38px}
+#consultas:has(#reply:not(:empty)) .queryTools{margin-top:3px}
+#consultas:has(#reply:not(:empty)) .questionBox{padding:10px 14px}
+#consultas:has(#reply:not(:empty)) h2{font-size:19px}
+#reply:not(:empty){padding-block:20px}
+#reply .adviceCard{padding-block:12px}#reply .adviceCard:last-child{padding-bottom:0}
+#answerMeta{scroll-margin-bottom:14px}
+#approval{max-height:90dvh;overflow:auto}
+#approval .aiRow button{flex-shrink:0}

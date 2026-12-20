@@ -92,6 +92,25 @@ try {
     if ((Invoke-Store "products/$($unit.id)").stock -ne 4) {throw 'Conteo incorrecto.'}
     $low = (Invoke-Store 'insights?lead=4').plans | Where-Object code -eq '555'
     if ($low.status -ne 'low' -or $low.order -ne 2) {throw 'Reposición incorrecta.'}
+    $null = Invoke-Store expenses @{description='No enviar detalle';category='Luz';amount=1.50;paymentMethod=1;note='Dato privado'}
+    $brief = Invoke-Store 'insights/context' @{query='¿Qué falta hoy?';lead=4}
+    $facts = $brief.data | ConvertFrom-Json -Depth 20
+    if ($facts.inventarioActual.productosActivos -ne 3 -or $facts.inventarioActual.filasIncluidas -ne 3 -or
+        $facts.ventas.importe -ne 11.25 -or $facts.ventas.anuladasExcluidas -ne 1 -or $facts.ventas.operaciones -ne 1 -or
+        $facts.gastos.total -ne 1.50 -or $facts.fiados.saldoActual -ne 7.25 -or $facts.compras.proveedores[0].proveedor -ne 'Mayorista' -or
+        $facts.cantidadTurnos -ne 1 -or $facts.cambiosPrecio -lt 1 -or
+        $brief.data -match 'Administrador|Cliente prueba|No enviar detalle|Dato privado|PasswordHash') {throw "Error en el contexto de tienda. Activos $($facts.inventarioActual.productosActivos), ventas $($facts.ventas.importe), anuladas $($facts.ventas.anuladasExcluidas), gastos $($facts.gastos.total), saldo $($facts.fiados.saldoActual), turnos $($facts.cantidadTurnos), precios $($facts.cambiosPrecio)."}
+    $null = Invoke-Store 'insights/chat' @{snapshot=$brief.snapshot;consent=$false} 400
+    $null = Invoke-Store 'insights/context' @{query='fechas';from='2025-04-01';to='2025-03-01'} 400
+    $yesterday = Invoke-Store 'insights/context' @{query='¿Y ayer?';history=@(@{question='Ventas';answer='Revisar el importe'})}
+    $earlier = $yesterday.data | ConvertFrom-Json
+    if($earlier.ventas.operaciones -ne 0 -or $earlier.conversacionAnterior[0].question -ne 'Ventas'){throw 'Error en la fecha o el hilo.'}
+    $null = Invoke-Store 'insights/chat' @{snapshot=$brief.snapshot;consent=$true} 409
+    $follow = Invoke-Store 'insights/context' @{query='¿Y en Yape?';history=@(@{question='¿Cuánto vendí ayer?';answer='Sin ventas';from=$earlier.desde;to=$earlier.hasta})}
+    $matched = $follow.data | ConvertFrom-Json
+    if ($matched.desde -ne $earlier.desde -or $matched.hasta -ne $earlier.hasta -or $matched.ventas.yape -ne 0){ throw 'Se perdió el periodo de la pregunta anterior.' }
+    $month = (Invoke-Store 'insights/context' @{query='Gastos de febrero de 2024'}).data | ConvertFrom-Json
+    if ($month.desde -ne '2024-02-01' -or $month.hasta -ne '2024-02-29'){throw 'Periodo de mes incorrecto.'}
     $null = Invoke-Store operators $clerk
     $null = Invoke-Store 'session/logout' @{}
     $null = Invoke-Store 'session/login' $clerk
@@ -102,6 +121,7 @@ try {
     $null = Invoke-Store 'session/login' $clerk
     $null = Invoke-Store 'inventory/count' $batch 403
     $null = Invoke-Store 'gemini' $null 403
+    $null = Invoke-Store 'insights/context' @{query='ventas'} 403
     $null = Invoke-Store 'insights/chat' @{} 403
     $null = Invoke-Store 'statistics' $null 403
     $null = Invoke-Store 'insights' $null 403
