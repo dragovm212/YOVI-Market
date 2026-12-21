@@ -68,6 +68,11 @@
   };
   window.storeSession = storeApi('session').then(session => {
     if (!session.name) { requestLogin(); return null; }
+    // The PC that records the sale also determines the business day on paired registers.
+    if (session.timeZone) {
+      try { window.marketTimeZone = new Intl.DateTimeFormat('es-PE', {timeZone:session.timeZone}).resolvedOptions().timeZone; }
+      catch { /* A custom Windows time zone may be unknown to this WebView. */ }
+    }
     const settings = !session.cashier || session.station !== 'P0001';
     const allowed = modules.filter(([k])=> !session.cashier || k==='pos' || k==='sales');
     if (!allowed.some(([k])=>k===active) && !(settings && active==='settings')) {
@@ -89,7 +94,7 @@
     host.querySelector('#station').textContent='Caja '+session.station;
     host.querySelector('#lock').title='Bloquear · '+session.name+' · '+session.station;
     const clock=host.querySelector('time');
-    const tick=()=>clock.textContent=new Date().toLocaleTimeString('es-PE',{hourCycle:'h23'});
+    const tick=()=>clock.textContent=new Date().toLocaleTimeString('es-PE',{hourCycle:'h23',timeZone:window.marketTimeZone});
     tick(); setInterval(tick,1000);
     new ResizeObserver(fit).observe(rail);
     document.fonts.ready.then(fit);

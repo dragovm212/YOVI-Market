@@ -2,7 +2,7 @@
  const $=id=>document.getElementById(id), {money,escapeHtml:esc}=marketFormat;
  const session=await storeSession;
  if(!session)return;
- const dateText=new Intl.DateTimeFormat('es-PE',{dateStyle:'short',timeStyle:'short'});
+ const dateText=new Intl.DateTimeFormat('es-PE',{dateStyle:'short',timeStyle:'short',timeZone:window.marketTimeZone});
  const methodName={1:'Efectivo',2:'Tarjeta',3:'Billetera',4:'Mixto',5:'Fiado'};
  let page=1,revision=0,timer,serverDate=null;
  const code=id=>'V-'+String(id).padStart(6,'0');
@@ -85,7 +85,7 @@
    if(e.key!=='Enter')return;
    e.preventDefault();
    const match=e.target.value.trim().match(/^V-(\d+)$/i);
-   if(match){clearTimeout(timer);receipt(Number(match[1]))}else load();
+   load();if(match)receipt(Number(match[1]));
  };
  $('prevPage').onclick=()=>load(page-1);
  $('nextPage').onclick=()=>load(page+1);

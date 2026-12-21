@@ -151,6 +151,12 @@ try {
     $null = Invoke-Store 'settings/storage/verify' @{name='minimarket-backup-invalid.db'} 400
     $null = Invoke-Store 'settings/storage/restore' @{name='minimarket-backup-invalid.db';confirmed=$true} 400
     if ((Invoke-Store 'settings/storage').pending) {throw 'Restauración incorrecta.'}
+    $bulk = Invoke-Store products @{name='Producto de volumen';stock=150;minimumStock=5;salePrice=2;purchaseCost=1}
+    for($i=0;$i -lt 103;$i++){
+        $null=Invoke-Store sales @{items=@(@{productId=$bulk.id;quantity=1});paymentMethod=1;amountReceived=2;requestId=[guid]::NewGuid()}
+    }
+    $h=Invoke-Store 'sales/history?q=volumen&page=4'
+    if($h.total -ne 103 -or $h.amount -ne 206 -or $h.pages -ne 4 -or $h.rows.Count -ne 13){throw 'El total del historial depende de la página.'}
     $null = Invoke-Store operators $clerk
     $null = Invoke-Store 'session/logout' @{}
     $null = Invoke-Store 'session/login' $clerk
@@ -172,7 +178,7 @@ try {
     $null = Invoke-Store products $data 403
     if ((Invoke-Store products)[0].purchaseCost -ne 0) { throw 'El cajero recibió el costo.' }
     $null = Invoke-Store sales @{items=@(@{productId=$unit.id;quantity=1});paymentMethod=1;amountReceived=4} 201
-    Write-Output 'OK: inventario asistido, conteo, conflictos, reposición, kg, mixtos, reintentos, promociones, anulaciones, fiados, turnos, compras, Excel y permisos.'
+    Write-Output 'OK: inventario asistido, conteo, conflictos, reposición, kg, mixtos, reintentos, historial de más de 100 ventas, respaldos, promociones, anulaciones, fiados, turnos, compras, Excel y permisos.'
 }
 finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }

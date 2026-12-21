@@ -85,8 +85,8 @@ window.showReceipt=(s,{sample=false}={})=>{
     <b>${money(p.lineTotal+(p.discount||0)).slice(3)}</b></div>`).join('');
   const discount=s.subtotal>s.total?pair('Subtotal',money(s.subtotal))+pair('Descuento','− '+money(s.subtotal-s.total)):'';
   const date=new Date(s.createdAtUtc);
-  const stamp=date.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric'})+
-    ' &nbsp; '+date.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const stamp=date.toLocaleDateString('es-PE',{timeZone:window.marketTimeZone,day:'2-digit',month:'2-digit',year:'numeric'})+
+    ' &nbsp; '+date.toLocaleTimeString('es-PE',{timeZone:window.marketTimeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const slip=`<article class="slip">
     <img width="120" height="96" alt="YOVI Market" src="/yovi-logo.png">
     <h3>${s.cancelledAtUtc?'VENTA ANULADA':'RECIBO INTERNO DE VENTA'}</h3>

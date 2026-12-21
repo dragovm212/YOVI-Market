@@ -55,13 +55,14 @@ public sealed class SqliteDailyBackup(string connectionString, Func<BackupOption
         Directory.CreateDirectory(options.Folder);
         var path = Path.Combine(options.Folder, name);
         CopyVerified(connectionString, path);
+        // Count only backups created by YOVI. Keep the new verified copy even after a clock adjustment.
+        foreach (var old in List(options).Where(file => file.Name != name && Managed(file.Name)).Skip(Math.Max(0,options.KeepLast - 1)))
+            File.Delete(Path.Combine(options.Folder, old.Name));
         try { Mirror(options, name); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or SqliteException or UnauthorizedAccessException)
         {
             throw new BackupMirrorException(ex);
         }
-        foreach (var old in List(options).Where(file => Managed(file.Name)).Skip(options.KeepLast))
-            File.Delete(Path.Combine(options.Folder, old.Name));
         var file = new FileInfo(path);
         return new BackupFile(name, file.LastWriteTimeUtc, file.Length);
     }

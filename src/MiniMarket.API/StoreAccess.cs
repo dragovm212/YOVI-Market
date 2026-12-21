@@ -8,6 +8,8 @@ namespace MiniMarket.API;
 
 public static class StoreAccess
 {
+    private static readonly string StoreZone = TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out var iana)
+        ? iana : TimeZoneInfo.Local.Id;
     public const string Cookie = "YoviOperator";
     public static string Station(HttpContext ctx) => ctx.Items[MiniMarketHost.SaleStationKey] as string ?? "P0001";
     public static string Cashier(HttpContext ctx) => ctx.Items["operator"] as string ?? "Local";
@@ -50,7 +52,7 @@ public static class StoreAccess
             ctx.Items["operator"] = session?.Name;
             if (request.Path == "/api/session" && HttpMethods.IsGet(request.Method))
             {
-                await ctx.Response.WriteAsJsonAsync(new { configured, name = session?.Name, cashier, station = Station(ctx) });
+                await ctx.Response.WriteAsJsonAsync(new { configured, name = session?.Name, cashier, station = Station(ctx), timeZone = StoreZone });
                 return;
             }
             var path = request.Path.Value!.TrimEnd('/').ToLowerInvariant();

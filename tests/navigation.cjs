@@ -141,6 +141,13 @@ async function run(){
    await p.fill('#search','Frijol');await p.press('#search','Enter');
    await p.waitForFunction(()=>document.querySelector('#salesCount').textContent==='1 resultado');
    assert.match(await p.innerText('#todayTotal'),/6\.00/);
+   const date=history.from.split('-').reverse().join('/');
+   const shortDate=date.slice(0,6)+date.slice(-2);
+   const row=await p.innerText('#salesRows');
+   assert.ok(row.includes(shortDate)||row.includes(date),'Las fechas de venta y filtro deben coincidir en la zona horaria de la tienda');
+   await p.click('#salesRows [data-receipt]');await p.waitForSelector('#rollView[open]');
+   assert.ok((await p.innerText('#rollView')).includes(date));
+   await p.click('#closeReceipt');
    await shot('history');
    await p.selectOption('#payFilter','Yape');await p.waitForFunction(()=>document.querySelector('#todayCount').textContent==='0');
    console.log('UI PASS kg, pago exacto, pérdida de confirmación, reapertura de caja y filtros de historial');

@@ -162,6 +162,13 @@ using var proxySale = await local.PostAsync("/api/sales", JsonBody(new
     amountReceived = 10
 }));
 Require(proxySale.StatusCode == HttpStatusCode.Created, "Venta enviada a través de la caja");
+var filtered = await local.GetFromJsonAsync<JsonElement>("/api/sales/history?q=Pan&payment=cash&station=" + register.Options.Station);
+Require(filtered.GetProperty("valid").GetInt32() == 1 && filtered.GetProperty("amount").GetDecimal() == 5m,
+    "Historial filtrado desde una caja emparejada");
+Require((await local.GetAsync("/api/insights/order.xlsx")).StatusCode == HttpStatusCode.NotFound,
+    "La caja no ofrece una ruta local al presupuesto");
+Require((await firstClient.GetAsync("/api/insights/order.xlsx")).StatusCode == HttpStatusCode.Forbidden,
+    "La caja no puede descargar costos de compra");
 Require(register.ServerName == Environment.MachineName, "Nombre de la principal guardado");
 Require((await local.PostAsync("/api/session/logout", JsonBody(new { }))).IsSuccessStatusCode, "Bloquear caja");
 Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.Unauthorized, "Caja sin sesión de operador");
