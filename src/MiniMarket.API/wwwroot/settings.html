@@ -127,6 +127,13 @@
         </section>
         <section class="panel settings-card">
           <h2>Base de datos y respaldos</h2>
+          <div class="diskGrid">
+            <div>Base de datos<b id="databaseSize">—</b></div>
+            <div>Respaldos principales<b id="backupSize">—</b></div>
+            <div>Libre en el disco de datos<b id="freeSpace">—</b></div>
+            <div>Último respaldo de YOVI<b id="lastBackup">—</b></div>
+          </div>
+          <p id="storageHealth" role="status"></p>
           <dl class="storage-paths">
             <dt>Archivo activo</dt><dd id="databasePath">Consultando…</dd>
             <dt>Carpeta de respaldos</dt><dd id="backupDirectory">Consultando…</dd>
@@ -147,6 +154,7 @@
           <select id="backupList"></select>
           <div class="settings-actions">
             <button class="button" id="createBackup">Hacer respaldo ahora</button>
+            <button class="button secondary" id="verifyBackup" disabled>Verificar copia</button>
             <button class="button secondary" id="restoreBackup" disabled>Restaurar</button>
           </div>
           <output id="storageStatus" role="status"></output>

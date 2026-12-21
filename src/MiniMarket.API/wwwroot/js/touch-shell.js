@@ -18,10 +18,11 @@ window.marketPreferences = {
 
 document.documentElement.dataset.paper = marketPreferences.get('paper', '80');
 
-window.storeApi = async function(path, body) {
+window.storeApi = async function(path, body, signal) {
   const options = body === undefined ? { cache: 'no-store' } : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   };
+  if (signal) options.signal = signal;
   const response = await fetch('/api/' + path, options);
   if (response.status === 401 && location.pathname !== "/login.html") requestLogin();
   const result = await response.json().catch(() => ({}));

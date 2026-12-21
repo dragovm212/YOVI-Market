@@ -80,3 +80,9 @@
 #answerMeta{scroll-margin-bottom:14px}
 #approval{max-height:90dvh;overflow:auto}
 #approval .aiRow button{flex-shrink:0}
+
+.orderStrip{padding:15px 18px;background:var(--bar-tint);border-radius:12px;gap:14px}
+.orderStrip h3{font-size:17px;margin:0 0 5px}
+#orderSummary{font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+#orderDownload{border:1px solid var(--bar-on);padding:10px 14px;border-radius:9px}
+#orderDownload:hover{text-decoration:underline}

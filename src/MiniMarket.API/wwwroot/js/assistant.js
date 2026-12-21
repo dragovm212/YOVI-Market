@@ -32,14 +32,24 @@
  const unit=p=>p.byWeight?' kg':' und';
  const flag=p=>p.expiresIn!==null&&p.expiresIn<=14&&p.stock>0;
  const slow=p=>p.history>=7&&!p.sold&&!p.soldToday&&p.stock>0;
- const allowed=(p,key)=>key==='all'||p.status===key||key==='slow'&&slow(p)||key==='expiry'&&flag(p);
+ const allowed=(p,key)=>key==='all'||key==='buy'&&p.order>0||p.status===key||key==='slow'&&slow(p)||key==='expiry'&&flag(p);
  const desc=p=>p.status==='unknown'?'Sin proyección':p.status==='out'?'Agotado':p.status==='low'?'Stock bajo':'Alcanza';
  const dateNote=p=>flag(p)?(p.expiresIn<0?'Vencido':p.expiresIn===0?'Vence hoy':'Vence en '+p.expiresIn+' días'):'';
- const matches=(p,q)=>normalize([p.name,p.category,p.code].join(' ')).includes(q);
+ const matches=(p,q)=>normalize([p.name,p.category,p.code,p.lastSupplier].join(' ')).includes(q);
  function table(){
    if(!report)return;
    const r=report;
    const next=[],expired=r.plans.filter(flag),missing=r.plans.filter(p=>p.status==='out'),buy=r.plans.filter(p=>p.order>0),held=r.plans.filter(p=>p.status==='ok');
+   const priced=buy.filter(p=>p.purchaseCost>0);
+   const total=priced.reduce((sum,p)=>sum+Math.round(p.order*p.purchaseCost*100+1e-7),0)/100;
+   const unpriced=buy.length-priced.length;
+   const current=r.days===Number($('lead').value)&&r.ticket===seq;
+   $('orderSummary').textContent=!current?'Actualiza la lista para aplicar el plazo elegido.':!buy.length?'Sin cantidades sugeridas. Revisa los mínimos de productos agotados.':
+     buy.length+(buy.length===1?' producto por pedir':' productos por pedir')+
+     (priced.length?' · '+money(total)+(unpriced?' estimados (parcial)':' estimados'):'')+
+     (unpriced?' · '+unpriced+' sin costo registrado':'');
+   $('orderDownload').hidden=!current||!buy.length;
+   $('orderDownload').href='/api/insights/order.xlsx?lead='+r.days;
    const names=list=>list.slice(0,3).map(p=>p.name).join(', ')+(list.length>3?' y '+(list.length-3)+' más':'');
    if(expired.length)next.push('Comprueba fechas y separa los lotes vencidos de '+names(expired)+'.');
    if(missing.length)next.push('Se agotó el stock de '+names(missing)+'.');
@@ -48,10 +58,10 @@
    if(missing.some(p=>!p.order))next.push('Define el stock mínimo de los agotados sin historial para calcular cuánto pedir.');
    if(!next.length && r.plans.length)next.push('No hay pedidos sugeridos con los mínimos actuales. Para estimar la demanda se necesita historial de ventas.');
    $('todayAdvice').textContent=next.join('\n')||'Empieza registrando una factura o lista. Define un mínimo para recibir alertas incluso antes de tu primera venta.';
-   $('checks').innerHTML=Object.entries({all:'Todos',...labels}).map(([key,title])=>'<button data-state="'+key+'" aria-pressed="'+(filter===key)+'">'+title+'<b>'+r.plans.filter(p=>allowed(p,key)).length+'</b></button>').join('');
+   $('checks').innerHTML=Object.entries({all:'Todos',buy:'Lista de compras',...labels}).map(([key,title])=>'<button data-state="'+key+'" aria-pressed="'+(filter===key)+'">'+title+'<b>'+r.plans.filter(p=>allowed(p,key)).length+'</b></button>').join('');
 
    const subset=r.plans.filter(p=>allowed(p,filter)&&matches(p,normalize($('lookup').value)));
-   $('plans').innerHTML=subset.map(p=>'<tr><td><b>'+esc(p.name)+'</b><small>'+esc(desc(p)+(slow(p)?' · Sin salida':'')+(flag(p)?' · '+dateNote(p):''))+'</small></td><td>'+p.stock+unit(p)+'</td><td>'+p.minimumStock+'</td><td>'+p.soldToday+'</td><td>'+p.sold+'</td><td>'+(p.cover===null?'—':p.cover+' días')+'</td><td><b>'+(p.order||'—')+'</b></td></tr>').join('')||'<tr><td colspan="7">'+(r.plans.length?'No hay coincidencias con el filtro.':'Agrega productos desde Inventariar para ver el análisis.')+'</td></tr>';
+   $('plans').innerHTML=subset.map(p=>'<tr><td><b>'+esc(p.name)+'</b><small>'+esc(desc(p)+(p.lastSupplier?' · '+p.lastSupplier:'')+(slow(p)?' · Sin salida':'')+(flag(p)?' · '+dateNote(p):''))+'</small></td><td>'+p.stock+unit(p)+'</td><td>'+p.minimumStock+'</td><td>'+p.soldToday+'</td><td>'+p.sold+'</td><td>'+(p.cover===null?'—':p.cover+' días')+'</td><td><b>'+(p.order||'—')+'</b></td></tr>').join('')||'<tr><td colspan="7">'+(r.plans.length?'No hay coincidencias con el filtro.':'Agrega productos desde Inventariar para ver el análisis.')+'</td></tr>';
  }
 
  $('checks').onclick=e=>{
@@ -61,11 +71,13 @@
  $('lookup').oninput=table;
  async function load(){
    if(!$('lead').reportValidity())return;
-   const ticket=++seq;
+   const ticket=++seq, days=Number($('lead').value);
+   $('orderDownload').hidden=true;
+   $('orderSummary').textContent='Calculando…';
    try{
-     const data=await storeApi('insights?lead='+Number($('lead').value));
+     const data=await storeApi('insights?lead='+days);
      if(ticket!==seq)return;
-     report=data;
+     report={...data,days,ticket};
      $('loadError').hidden=true;
      $('dayTotals').innerHTML=[
        ['Ventas de hoy',money(data.value)],['Ayer a esta hora',money(data.prior)],
@@ -74,9 +86,10 @@
        ['Hora pico · 28 días',data.peak===null?'Sin datos':data.peak+':00']
      ].map(([title,v])=>'<span>'+title+'<b>'+v+'</b></span>').join('');
      table();choose();
-   }catch(e){$('loadError').hidden=false;$('loadError').textContent='No se pudo actualizar la tienda. '+e.message}
+   }catch(e){if(ticket!==seq)return;$('orderSummary').textContent='No se pudo calcular la lista.';$('loadError').hidden=false;$('loadError').textContent='No se pudo actualizar la tienda. '+e.message}
    finally{if(ticket===seq)$('ask').disabled=busy||!report}
  }
+ $('lead').oninput=()=>{++seq;$('orderDownload').hidden=true;$('orderSummary').textContent='Actualiza para aplicar el plazo elegido.'};
  $('update').onclick=$('refreshDay').onclick=$('lead').onchange=load;
  function localAnswer(question,f){
    const q=normalize(question), inv=f.inventarioActual, v=f.ventas;

@@ -33,9 +33,9 @@ const simplify=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(
 const search=$('scanInput'),pickPanel=$('picks'),pickList=$('matches');
 let selected=-1;
 function queryParts(){
- const raw=simplify(search.value.trim()), m=raw.match(/^(\d+)\s*[*×]\s*(.*)$/);
- const term=m?m[2].trim():raw, qty=m?Number(m[1]):1;
- return {term,qty,invalid:raw.includes('*')&&!m||qty<1||qty>999||term.includes('*')||term.includes('×')};
+ const raw=simplify(search.value.trim()), m=raw.match(/^(\d+(?:[.,]\d{1,3})?)\s*[*×]\s*(.*)$/);
+ const term=m?m[2].trim():raw, qty=m?Number(m[1].replace(',','.')):1;
+ return {term,qty,explicit:!!m,invalid:/[*×]/.test(raw)&&!m||qty<=0||qty>999||term.includes('*')||term.includes('×')};
 }
 function findItems(){
  const {term,invalid}=queryParts();
@@ -65,15 +65,19 @@ function showPicks(){
  hidePicks();
  if(!search.value.trim())return;
  pickPanel.hidden=false;search.setAttribute('aria-expanded','true');
- $('foundCount').textContent=invalid?'Escribe una cantidad del 1 al 999':!term?'Escribe el nombre o código después de *':!found.length?'Sin coincidencias. Prueba otro nombre o código.':found.length+(found.length===1?' producto':' productos')+(qty!==1?' · Agregar '+qty+' unidades':'');
+ $('foundCount').textContent=invalid?'Cantidad de 0,001 a 999 · hasta 3 decimales para kg':!term?'Escribe el nombre o código después de *':!found.length?'Sin coincidencias. Prueba otro nombre o código.':found.length+(found.length===1?' producto':' productos')+(qty!==1?' · Cantidad '+qty:'');
  $('actionsTip').hidden=!found.length;
  pickList.innerHTML=found.map(a=>'<button tabindex="-1" role="option" aria-selected="false" id="opt-'+a.id+'" data-pick="'+a.id+'">'+illustrate(a)+'<span><b>'+escapeHtml(a.name)+'</b><small>'+(a.byWeight?'kg':'Unidad')+' · Cód. '+escapeHtml(a.code||'—')+'</small></span><strong>'+money(price(a))+'</strong>'+ic('plus')+'</button>').join('');
  pickList.scrollTop=0
 }
 function addMatch(i){
- const product=findItems().find(it=>it.id===i),q=queryParts().qty;
+ const product=findItems().find(it=>it.id===i), {qty:q,explicit}=queryParts();
  if(!product||pending||sending)return;
- if(product.byWeight && q===1){resetSearch();return editWeight(product)}
+ if(!product.byWeight&&!Number.isInteger(q)){
+   $('foundCount').textContent='Este producto se vende por unidad. Escribe una cantidad entera.';
+   message('Las cantidades decimales solo se admiten para productos por kilo.');return;
+ }
+ if(product.byWeight && !explicit){resetSearch();return editWeight(product)}
  const quantity=(cart.get(i)?.quantity||0)+q;
  resetSearch();
  changeQuantity(product,Number(quantity.toFixed(3)));
@@ -108,6 +112,8 @@ function typeForProduct(ev){
  const k=ev.key;
  if(document.querySelector('dialog[open]')||ev.isComposing||ev.defaultPrevented||ev.ctrlKey||ev.altKey||ev.metaKey)return;
  if(k==='F2'){ev.preventDefault();search.focus();search.select();return}
+ if(pending||sending)return;
+ if(k==='F8'){ev.preventDefault();if(cart.size&&[1,4].includes(method()))$('exact').click();return}
  if(k==='F4'){ev.preventDefault();hidePicks();if(method()!==4)selectMethod(1);$('amountReceived').focus();$('amountReceived').select();return}
  if(ev.target.closest('input,textarea,select,[contenteditable="true"]'))return;
  if(k.length===1&&/[\p{L}\d]/u.test(k)){
@@ -215,10 +221,12 @@ function renderCart() {
   $('hold').disabled = locked || !items.length;
   $('clearCart').disabled = locked || !items.length;
   $('chargeButton').disabled = locked || !online || !items.length || items.some(status);
-  $('retrySale').hidden = !pending;
+  $('shiftButton').disabled = locked;
+  $('retrySale').hidden = !pending || sending;
   $('retrySale').disabled = sending || !online;
-  document.querySelectorAll('.payment input, #walletKind, #numbers button, #exact, [data-payment], #discount, .qty-tools button').forEach(el => el.disabled = locked);
-  if (pending) message('Cobro pendiente de confirmación. Al confirmar se usa el mismo número de operación.');
+  document.querySelectorAll('.payment input, #walletKind, #numbers button, #exact, [data-payment], #discount, .qty-tools button, #cartLines [data-action]').forEach(el => el.disabled = locked);
+  if (pending) message(sending ? 'Guardando la venta…' :
+    (online ? 'Pulsa «Confirmar cobro pendiente». Se utilizará la misma operación.' : 'Esperando conexión con la PC principal.') + ' No vuelvas a cobrar al cliente.');
 }
 function resetCart() {
   cart.clear();
@@ -235,7 +243,7 @@ function selectMethod(id,kind) {
   renderCart();
 }
 function refresh() {
-  if (!refreshRequest) refreshRequest = storeApi('products').then(rows => {
+  if (!refreshRequest) refreshRequest = storeApi('products', undefined, AbortSignal.timeout?.(9000)).then(rows => {
     catalog = rows;
     online = true;
     renderProducts();
@@ -249,7 +257,7 @@ function refresh() {
 }
 $('cartLines').onclick = event => {
   if (pending || sending) return;
-  const action = event.target.dataset.action;
+  const action = event.target.closest('[data-action]')?.dataset.action;
   const id = Number(event.target.closest('[data-id]')?.dataset.id);
   const row = cart.get(id);
   if (!row || !action) return;
@@ -261,11 +269,12 @@ $('cartLines').onclick = event => {
   changeQuantity(p, row.quantity + (action === 'plus' ? 1 : -1));
 };
 $('clearCart').onclick = () => {
-  if (!confirm('¿Vaciar esta venta?')) return;
+  if (pending || sending || !confirm('¿Vaciar esta venta?')) return;
   resetCart();
   saveCart();
 };
 document.querySelectorAll('[data-payment]').forEach(button => button.onclick = () => {
+  if (sending || pending) return;
   $('amountReceived').value = '0.00';
   field=$('amountReceived');replaceValue=true;
   selectMethod(Number(button.dataset.payment),button.dataset.wallet);
@@ -275,14 +284,14 @@ for (const id of ['discount','amountReceived','card','wallet']) {
 }
 $('hold').onclick = () => {
   if (sending || pending || !cart.size) return;
-  held.push({ rows: lines(), discount: $('discount').value, time: new Date().toLocaleTimeString('es-PE') });
+  held.push({ total: totalCents()/100, rows: lines(), discount: $('discount').value, time: new Date().toLocaleTimeString('es-PE') });
   resetCart();
   saveCart();
 };
 $('resume').onclick = () => {
   if (cart.size) return message('Pausa o termina la venta actual antes de retomar otra.');
   dialog.innerHTML = '<h2>Ventas en pausa</h2><div class="store-form">' + held.map((entry, i) =>
-    '<button class="utility" data-index="' + i + '">' + escapeHtml(entry.time) + ' · ' +
+    '<button class="utility" data-index="' + i + '">' + escapeHtml(entry.time) + (entry.total==null?'':' · '+money(entry.total)) + ' · ' +
     escapeHtml(entry.rows[0].product.name) + ' · ' + entry.rows.length + ' producto(s)</button>').join('') +
     '<button class="utility">Cerrar</button></div>';
   dialog.querySelector('.store-form').onclick = e => {
@@ -305,7 +314,7 @@ async function sendSale() {
   $('chargeButton').textContent = 'Guardando…';
   renderCart();
   try {
-    const response = await fetch('/api/sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending) });
+    const response = await fetch('/api/sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout?.(25000), body: JSON.stringify(pending) });
     const sale = await response.json();
     if (!response.ok) {
       if (response.status === 400 || response.status === 409) {
@@ -320,14 +329,15 @@ async function sendSale() {
     saveCart();
     saveLocal('pending', null);
     pending = null;
-    showReceipt(sale);
-    message('');
-    saveLocal('counts', counts);
+    try { showReceipt(sale); message(''); }
+    catch { message('Venta registrada. Abre el recibo desde Ventas.'); }
+    try { saveLocal('counts', counts); } catch { /* El conteo local de favoritos es opcional. */ }
   } catch (error) {
     message(error.message);
   } finally {
     sending = false;
     $('chargeButton').textContent = 'Cobrar y guardar venta';
+    renderCart();
     await refresh();
   }
 }
@@ -339,9 +349,13 @@ $('chargeButton').onclick = () => {
   const card = paymentMethod === 4 ? amount('card') : 0;
   const wallet = paymentMethod === 4 ? amount('wallet') : 0;
   const paid = [1,4].includes(paymentMethod) ? amount('amountReceived') : 0;
+  if (paymentMethod === 4 && card + wallet > total)
+    return message('El pago digital supera el total. Revisa la tarjeta y la billetera.');
   if (paymentMethod === 4 && card + wallet === total && paid > 0)
     return message('El pago digital cubre el total. Coloca cero en efectivo.');
-  if (['discount','amountReceived','wallet','card'].some(id => !$(id).validity.valid) || total < 0)
+  const fields = paymentMethod===4 ? ['discount','amountReceived','wallet','card'] :
+    paymentMethod===1 ? ['discount','amountReceived'] : ['discount'];
+  if (fields.some(id => !$(id).validity.valid) || total < 0)
     return message('Verifica los importes y el descuento.');
   if ([1,4].includes(paymentMethod) && paid + card + wallet < total) return message('Falta cubrir el total.');
   if (paymentMethod === 5 && !$('customer').value.trim()) return message('Ingresa el nombre del cliente.');
@@ -427,6 +441,8 @@ for(const id of ['amountReceived','wallet','card','discount']){
  $(id).addEventListener('input',()=>{buffer=$(id).value;replaceValue=false});
 }
 $('exact').onclick=()=>{
+ if(pending||sending)return;
+ field=$('amountReceived');
  $('amountReceived').value=(Math.max(0,totalCents()-(method()===4?amount('card')+amount('wallet'):0))/100).toFixed(2);
  replaceValue=true;renderCart();
 };

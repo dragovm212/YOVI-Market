@@ -19,7 +19,7 @@
 <div id="cashless" hidden></div></div>
 <div class="extras">
 <label>Descuento S/ <input id="discount" type="number" min="0" step=".01" placeholder="0.00" inputmode="decimal"></label>
-<button class="plain" id="exact">Exacto</button>
+<button class="plain" id="exact" title="Completar el efectivo sin cobrar (F8)">Exacto · F8</button>
 <div class="device-indicators" aria-label="Estado de la caja">
         <span data-name="Conexión" id="connectionIndicator" role="status"><i aria-hidden="true"></i><strong>Conexión</strong><span>Comprobando…</span></span>
         <span id="printerIndicator" tabindex="0" data-name="Impresora"><i aria-hidden="true"></i><strong>Impresora</strong><span>No verificada</span></span>
@@ -41,7 +41,7 @@
 <button class="charge flex" id="chargeButton" disabled>Cobrar</button></div></div></div></section>
 <section class="catalog">
 <div class="find flex">
-<div class="searchBox flex"><span data-icon="search"></span><input type="search" id="scanInput" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" placeholder="Escribe un nombre o código y pulsa Enter" autocomplete="off" aria-label="Buscar producto o escanear código"><kbd>F2</kbd><span data-icon="barcode"></span>
+<div class="searchBox flex"><span data-icon="search"></span><input type="search" id="scanInput" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" placeholder="Nombre o código + Enter · 3*pan · 0,5*arroz" autocomplete="off" aria-label="Buscar producto o escanear código"><kbd>F2</kbd><span data-icon="barcode"></span>
 <div id="picks" hidden><div id="foundCount" role="status"></div>
 <div id="matches" role="listbox" aria-label="Productos encontrados"></div>
 <div id="actionsTip"><span><b>↑ ↓</b> Elegir</span><span><b>Enter</b> Agregar</span><span><b>Esc</b> Salir</span><span><b>3*9071</b> Tres unidades</span></div></div></div>

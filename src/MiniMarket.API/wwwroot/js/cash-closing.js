@@ -1,4 +1,5 @@
 (() => {
+  const { money } = marketFormat;
   const panel = document.querySelector('#cashClosing');
   const form = document.querySelector('#cashCountForm');
   const status = document.querySelector('#closingStatus');

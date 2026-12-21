@@ -141,7 +141,7 @@ public static class StoreAccess
         if (HttpMethods.IsPost(request.Method))
             return path is "/api/sales" or "/api/session/password" or "/api/session/login" or "/api/session/logout" or "/api/shifts/open" or "/api/shifts/close";
         if (!HttpMethods.IsGet(request.Method)) return false;
-        if (path is "/api/health" or "/api/products" or "/api/sales" or "/api/sales/period" or "/api/session" or "/api/shifts") return true;
+        if (path is "/api/health" or "/api/products" or "/api/sales" or "/api/sales/period" or "/api/sales/history" or "/api/session" or "/api/shifts") return true;
         return path is not null && path.StartsWith("/api/sales/", StringComparison.Ordinal) &&
             int.TryParse(path.AsSpan("/api/sales/".Length), out _);
     }

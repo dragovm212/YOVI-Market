@@ -1,80 +1,36 @@
-name: Publicar YOVI Market para Windows
+name: Validar YOVI Market
 on:
   push:
-    branches: [main]
-    paths:
-      - '.github/workflows/release.yml'
-  workflow_dispatch:
+    branches: [yovi-2.4.0]
 permissions:
-  contents: write
-concurrency: yovi-windows-release
+  contents: read
 jobs:
-  publicar:
-    if: github.ref == 'refs/heads/main'
+  validar:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Validar los CMD y comprobar la versión
-        id: release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          foreach ($cmd in 'Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
-            $code = Get-Content $cmd | Where-Object { $_ -match '^ "' } | ForEach-Object {
-              if ($_ -notmatch '^ "(.*)"( \^)?$') { throw "Línea incompleta en $cmd" }
-              $Matches[1]
-            }
-            if (!$code) { throw "Falta el comando de instalación en $cmd" }
-            $null = [scriptblock]::Create(($code -join ' '))
-          }
-          $versions = gh release list --limit 100 --json tagName | ConvertFrom-Json
-          if ($LASTEXITCODE) { throw 'No se pudo consultar GitHub Releases' }
-          $exists = @($versions.tagName) -contains 'v2.3.0'
-          "exists=$exists" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v4
-        if: steps.release.outputs.exists != 'True'
         with:
           dotnet-version: '10.0.x'
-      - name: Compilar y probar
-        if: steps.release.outputs.exists != 'True'
+      - name: Verificar la API de gestión
         shell: pwsh
         run: |
           dotnet build tests/LanSmoke/LanSmoke.csproj -c Release
           if ($LASTEXITCODE) { throw 'No se pudo compilar' }
           $api = (Get-ChildItem src/MiniMarket.API/bin/Release/*/MiniMarket.API.dll | Select-Object -First 1).FullName
           ./tests/store-v2.ps1 -Dotnet (Get-Command dotnet.exe).Source -ApiDll $api
-      - name: Empaquetar instalador
-        if: steps.release.outputs.exists != 'True'
+      - name: Comprobar los scripts
+        run: |
+          Get-ChildItem src/MiniMarket.API/wwwroot/js -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE){throw $_.Name} }
+      - name: Probar las pestañas y los permisos con datos ficticios
         shell: pwsh
         run: |
-          $compiler = Get-ChildItem "${env:ProgramFiles(x86)}/Inno Setup */ISCC.exe","$env:ProgramFiles/Inno Setup */ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$compiler) {
-            choco install innosetup -y --no-progress
-            if ($LASTEXITCODE) { throw 'No se pudo preparar Inno Setup' }
-            $compiler = Get-ChildItem "${env:ProgramFiles(x86)}/Inno Setup */ISCC.exe","$env:ProgramFiles/Inno Setup */ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          }
-          ./installer/build.ps1 -Version 2.3.0 -InnoCompiler $compiler.FullName
-      - name: Publicar versión 2.3.0
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ("${{ steps.release.outputs.exists }}" -eq "True") {
-            gh release upload v2.3.0 Instalar-YOVI-Market.cmd --clobber
-            if ($LASTEXITCODE) { throw "No se pudo actualizar el CMD" }
-          } else {
-            gh release create v2.3.0 outputs/YOVI-Market-2.3.0-Setup.exe Instalar-Requisitos-YOVI-Market.cmd Instalar-YOVI-Market.cmd --target "$env:GITHUB_SHA" --title "YOVI Market 2.3.0" --notes "Windows x64. Navegación por pestañas en todas las pantallas, acceso directo a Configuración y consultas de gestión en YOVI IA. La autorización guardada de Gemini es opcional y se elige en Configuración. Respalda tu base y actualiza primero la PC principal."
-            if ($LASTEXITCODE) { throw "No se pudo publicar el instalador" }
-          }
-          $release = gh release view v2.3.0 --json assets,url | ConvertFrom-Json
-          $release.url
-          foreach ($name in 'YOVI-Market-2.3.0-Setup.exe','Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
-            $asset = $release.assets | Where-Object name -eq $name
-            if (!$asset -or !$asset.size) { throw "No se encontró el archivo $name" }
-            Write-Output "$name $($asset.size) $($asset.url)"
-          }
+          $api = (Get-ChildItem src/MiniMarket.API/bin/Release/*/MiniMarket.API.dll | Select-Object -First 1).FullName
+          npm install --prefix "$env:RUNNER_TEMP/browser" --no-fund --no-audit --ignore-scripts playwright-core@1.52.0
+          if ($LASTEXITCODE) { throw 'No se instaló el controlador de pruebas' }
+          $env:NODE_PATH="$env:RUNNER_TEMP/browser/node_modules"
+          $env:YOVI_TEST_PREVIEWS='yes'
+          node tests/navigation.cjs "$api"
