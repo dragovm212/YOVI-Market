@@ -93,6 +93,20 @@ try {
     $low = (Invoke-Store 'insights?lead=4').plans | Where-Object code -eq '555'
     if ($low.status -ne 'low' -or $low.order -ne 2) {throw 'Reposición incorrecta.'}
     $null = Invoke-Store expenses @{description='No enviar detalle';category='Luz';amount=1.50;paymentMethod=1;note='Dato privado'}
+    $productPlan = (Invoke-Store 'insights?lead=4').plans | Where-Object id -eq $p.id
+    if ($productPlan.lastSupplier -ne 'Mayorista') {throw 'No se aplicó el último proveedor.'}
+    $null = Invoke-WebRequest "$base/api/insights/order.xlsx?lead=4" -WebSession $session -OutFile "$folder/lista.xlsx"
+    $zip = [IO.Compression.ZipFile]::OpenRead("$folder/lista.xlsx")
+    try {
+        $reader = [IO.StreamReader]::new($zip.GetEntry('xl/sharedStrings.xml').Open())
+        $strings = $reader.ReadToEnd()
+        $reader.Dispose()
+        if ($strings -notmatch 'Agua mineral 600 ml' -or $strings -notmatch 'Lista de compras') {throw 'Lista de compras incompleta.'}
+        $reader = [IO.StreamReader]::new($zip.GetEntry('xl/worksheets/sheet1.xml').Open())
+        $xml = $reader.ReadToEnd()
+        $reader.Dispose()
+        if ($xml -notmatch 'ROUND\(G\d+\*H\d+,2\)') {throw 'Falta la fórmula de presupuesto.'}
+    } finally { $zip.Dispose() }
     $brief = Invoke-Store 'insights/context' @{query='¿Qué falta hoy?';lead=4}
     $facts = $brief.data | ConvertFrom-Json -Depth 20
     if ($facts.inventarioActual.productosActivos -ne 3 -or $facts.inventarioActual.filasIncluidas -ne 3 -or
@@ -111,6 +125,38 @@ try {
     if ($matched.desde -ne $earlier.desde -or $matched.hasta -ne $earlier.hasta -or $matched.ventas.yape -ne 0){ throw 'Se perdió el periodo de la pregunta anterior.' }
     $month = (Invoke-Store 'insights/context' @{query='Gastos de febrero de 2024'}).data | ConvertFrom-Json
     if ($month.desde -ne '2024-02-01' -or $month.hasta -ne '2024-02-29'){throw 'Periodo de mes incorrecto.'}
+    $range = Invoke-Store 'sales/history'
+    if ($range.amount -ne 11.25 -or $range.valid -ne 1 -or $range.cancelled -ne 1 -or $range.total -ne 2) {throw 'Historial o totales incorrectos.'}
+    $only = Invoke-Store 'sales/history?payment=Plin&state=void&q=Arroz&station=P0001'
+    if ($only.total -ne 1 -or $only.amount -ne 0 -or $only.rows[0].id -ne $a.id) {throw 'Error al filtrar ventas anuladas.'}
+    $null = Invoke-Store 'sales/history?from=2026-04-04&to=2026-02-02' $null 400
+    $folderA = (New-Item -ItemType Directory -Path "$folder/main").FullName
+    $folderB = (New-Item -ItemType Directory -Path "$folder/secondary").FullName
+    $null = Invoke-Store 'settings/storage/folder' @{kind='backup';path=$folderA}
+    $null = Invoke-Store 'settings/storage/folder' @{kind='secondary';path=$folderB}
+    $copy = Invoke-Store 'settings/storage/backup' @{}
+    $health = Invoke-Store 'settings/storage'
+    if (!$health.databaseBytes -or !$health.backupBytes -or $health.overdue -or $health.secondaryMissing -or
+        !(Test-Path -LiteralPath "$folderA/$($copy.name)") -or !(Test-Path -LiteralPath "$folderB/$($copy.name)")){throw 'No se aplicaron ambas rutas de respaldo.'}
+    $null = Invoke-Store 'settings/storage/verify' @{name=$copy.name}
+    $null = Invoke-Store 'settings/storage/verify' @{name='../test.db'} 400
+    Rename-Item -LiteralPath $folderB -NewName 'secondary-offline'
+    Set-Content -LiteralPath $folderB -Value 'unidad no disponible'
+    $null = Invoke-Store 'settings/storage/backup' @{} 503
+    $health = Invoke-Store 'settings/storage'
+    if (!$health.secondaryMissing -or $health.backups.Count -lt 2){throw 'La segunda copia fallida no se detectó.'}
+    Remove-Item -LiteralPath $folderB
+    Rename-Item -LiteralPath "$folder/secondary-offline" -NewName 'secondary'
+    Set-Content -LiteralPath "$folderA/minimarket-backup-invalid.db" -Value 'copia dañada'
+    $null = Invoke-Store 'settings/storage/verify' @{name='minimarket-backup-invalid.db'} 400
+    $null = Invoke-Store 'settings/storage/restore' @{name='minimarket-backup-invalid.db';confirmed=$true} 400
+    if ((Invoke-Store 'settings/storage').pending) {throw 'Restauración incorrecta.'}
+    $bulk = Invoke-Store products @{name='Producto de volumen';stock=150;minimumStock=5;salePrice=2;purchaseCost=1}
+    for($i=0;$i -lt 103;$i++){
+        $null=Invoke-Store sales @{items=@(@{productId=$bulk.id;quantity=1});paymentMethod=1;amountReceived=2;requestId=[guid]::NewGuid()}
+    }
+    $h=Invoke-Store 'sales/history?q=volumen&page=4'
+    if($h.total -ne 103 -or $h.amount -ne 206 -or $h.pages -ne 4 -or $h.rows.Count -ne 13){throw 'El total del historial depende de la página.'}
     $null = Invoke-Store operators $clerk
     $null = Invoke-Store 'session/logout' @{}
     $null = Invoke-Store 'session/login' $clerk
@@ -125,11 +171,14 @@ try {
     $null = Invoke-Store 'insights/chat' @{} 403
     $null = Invoke-Store 'statistics' $null 403
     $null = Invoke-Store 'insights' $null 403
+    $null = Invoke-Store 'insights/order.xlsx' $null 403
+    $null = Invoke-Store 'settings/storage/verify' @{name=$copy.name} 403
+    $null = Invoke-Store 'sales/history'
     $null = Invoke-Store 'reports/summary' $null 403
     $null = Invoke-Store products $data 403
     if ((Invoke-Store products)[0].purchaseCost -ne 0) { throw 'El cajero recibió el costo.' }
     $null = Invoke-Store sales @{items=@(@{productId=$unit.id;quantity=1});paymentMethod=1;amountReceived=4} 201
-    Write-Output 'OK: inventario asistido, conteo, conflictos, reposición, kg, mixtos, reintentos, promociones, anulaciones, fiados, turnos, compras, Excel y permisos.'
+    Write-Output 'OK: inventario asistido, conteo, conflictos, reposición, kg, mixtos, reintentos, historial de más de 100 ventas, respaldos, promociones, anulaciones, fiados, turnos, compras, Excel y permisos.'
 }
 finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }

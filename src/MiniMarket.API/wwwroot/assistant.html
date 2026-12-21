@@ -50,9 +50,13 @@
   <section id="reposicion" class="aiPanel" hidden>
     <div class="aiRow"><h2>Reposición sugerida</h2><a href="/count.html">Inventariar</a></div>
     <div class="aiRow stockTools">
-      <input type="search" id="lookup" placeholder="Buscar producto, código o categoría" aria-label="Buscar en reposición">
+      <input type="search" id="lookup" placeholder="Producto, código, categoría o proveedor" aria-label="Buscar en reposición">
       <label>Días de entrega <input id="lead" type="number" min="1" max="60" value="3" required></label>
       <button class="plain" id="update">Actualizar</button>
+    </div>
+    <div class="aiRow orderStrip">
+      <div><h3>Lista de compras</h3><span id="orderSummary" role="status">Calculando…</span></div>
+      <a id="orderDownload" download hidden>Descargar lista completa en Excel ↓</a>
     </div>
     <div id="checks" aria-label="Filtrar por estado"></div>
     <div class="planScroll">

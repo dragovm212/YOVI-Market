@@ -47,7 +47,7 @@ public static class MiniMarketHost
         builder.Services.AddScoped<IExpenseRepository, SqliteExpenseRepository>();
         builder.Services.AddScoped<ExpenseService>();
         builder.Services.AddScoped<ReportSummaryService>();
-        builder.Services.AddSingleton(new SqliteDailyBackup(connectionString, storage.Backup));
+        builder.Services.AddSingleton(new SqliteDailyBackup(connectionString, () => storage.Backup));
         builder.Services.AddHostedService<DailyBackupWorker>();
 
         builder.Services.AddMemoryCache();
@@ -105,6 +105,7 @@ public static class MiniMarketHost
         app.MapGet("/api/sales", async (SaleService sales, HttpContext context, CancellationToken cancellationToken) =>
             Results.Ok((await sales.GetRecentAsync(cancellationToken)).Select(s => StoreOperations.VisibleSale(context, s))));
         app.MapGet("/api/sales/period", GetSalesByPeriod);
+        app.MapGet("/api/sales/history", SalesHistory.Read);
         app.MapGet("/api/sales/{id:int}", GetSaleById);
         app.MapPost("/api/sales", StoreOperations.Checkout);
         app.MapGet("/api/cash-closing", (CashClosingService closing, CancellationToken cancellationToken) =>

@@ -106,7 +106,10 @@ var photo = Convert.ToBase64String(new byte[] { 255, 216, 255, 217 });
 var parsed = await admin.PostAsJsonAsync("/api/inventory/read", new { photo, consent=true });
 Require(parsed.IsSuccessStatusCode && (await parsed.Content.ReadAsStringAsync()).Contains("Mineral"), "Transcripción simulada");
 Require((await admin.GetFromJsonAsync<JsonElement>("/api/products")).GetArrayLength()==0,"Leer no modifica el inventario");
-var answer = await admin.PostAsJsonAsync("/api/insights/chat", new { query="¿Qué me falta?",data="Agua, mínimo 5, quedan 2",consent=true });
+var contextReply = await admin.PostAsJsonAsync("/api/insights/context", new { query="¿Cuántas unidades de Agua necesito reponer?", lead=3 });
+Require(contextReply.IsSuccessStatusCode, "Preparar consulta desde la tienda");
+var snapshot = (await contextReply.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("snapshot").GetString();
+var answer = await admin.PostAsJsonAsync("/api/insights/chat", new { snapshot, consent=true });
 Require(answer.IsSuccessStatusCode && (await answer.Content.ReadAsStringAsync()).Contains("reponer"),"Análisis simulado");
 Require((await admin.PostAsJsonAsync("/api/gemini/key", new { remove=true })).IsSuccessStatusCode && vault.Read() == null, "Quitar clave");
 var seed = await admin.PostAsJsonAsync("/api/products", new { name = "Agua", salePrice = 5, purchaseCost = 2, stock = 1 });
@@ -159,6 +162,13 @@ using var proxySale = await local.PostAsync("/api/sales", JsonBody(new
     amountReceived = 10
 }));
 Require(proxySale.StatusCode == HttpStatusCode.Created, "Venta enviada a través de la caja");
+var filtered = await local.GetFromJsonAsync<JsonElement>("/api/sales/history?q=Pan&payment=cash&station=" + register.Options.Station);
+Require(filtered.GetProperty("valid").GetInt32() == 1 && filtered.GetProperty("amount").GetDecimal() == 5m,
+    "Historial filtrado desde una caja emparejada");
+Require((await local.GetAsync("/api/insights/order.xlsx")).StatusCode == HttpStatusCode.NotFound,
+    "La caja no ofrece una ruta local al presupuesto");
+Require((await firstClient.GetAsync("/api/insights/order.xlsx")).StatusCode == HttpStatusCode.Forbidden,
+    "La caja no puede descargar costos de compra");
 Require(register.ServerName == Environment.MachineName, "Nombre de la principal guardado");
 Require((await local.PostAsync("/api/session/logout", JsonBody(new { }))).IsSuccessStatusCode, "Bloquear caja");
 Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.Unauthorized, "Caja sin sesión de operador");

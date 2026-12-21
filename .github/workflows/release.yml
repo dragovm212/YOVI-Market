@@ -34,7 +34,7 @@ jobs:
           }
           $versions = gh release list --limit 100 --json tagName | ConvertFrom-Json
           if ($LASTEXITCODE) { throw 'No se pudo consultar GitHub Releases' }
-          $exists = @($versions.tagName) -contains 'v2.3.0'
+          $exists = @($versions.tagName) -contains 'v2.4.0'
           "exists=$exists" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v4
         if: steps.release.outputs.exists != 'True'
@@ -58,22 +58,22 @@ jobs:
             if ($LASTEXITCODE) { throw 'No se pudo preparar Inno Setup' }
             $compiler = Get-ChildItem "${env:ProgramFiles(x86)}/Inno Setup */ISCC.exe","$env:ProgramFiles/Inno Setup */ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           }
-          ./installer/build.ps1 -Version 2.3.0 -InnoCompiler $compiler.FullName
-      - name: Publicar versión 2.3.0
+          ./installer/build.ps1 -Version 2.4.0 -InnoCompiler $compiler.FullName
+      - name: Publicar versión 2.4.0
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ("${{ steps.release.outputs.exists }}" -eq "True") {
-            gh release upload v2.3.0 Instalar-YOVI-Market.cmd --clobber
+            gh release upload v2.4.0 Instalar-YOVI-Market.cmd --clobber
             if ($LASTEXITCODE) { throw "No se pudo actualizar el CMD" }
           } else {
-            gh release create v2.3.0 outputs/YOVI-Market-2.3.0-Setup.exe Instalar-Requisitos-YOVI-Market.cmd Instalar-YOVI-Market.cmd --target "$env:GITHUB_SHA" --title "YOVI Market 2.3.0" --notes "Windows x64. Navegación por pestañas en todas las pantallas, acceso directo a Configuración y consultas de gestión en YOVI IA. La autorización guardada de Gemini es opcional y se elige en Configuración. Respalda tu base y actualiza primero la PC principal."
+            gh release create v2.4.0 outputs/YOVI-Market-2.4.0-Setup.exe Instalar-Requisitos-YOVI-Market.cmd Instalar-YOVI-Market.cmd --target "$env:GITHUB_SHA" --title "YOVI Market 2.4.0" --notes "Windows x64. Ventas con totales completos y filtros, lista de compras en Excel, control de espacio y verificación de respaldos. Caja con peso por teclado, efectivo exacto con F8 y recuperación de cobros sin confirmar. Termina los cobros, respalda tu base y actualiza primero la PC principal y luego las demás cajas."
             if ($LASTEXITCODE) { throw "No se pudo publicar el instalador" }
           }
-          $release = gh release view v2.3.0 --json assets,url | ConvertFrom-Json
+          $release = gh release view v2.4.0 --json assets,url | ConvertFrom-Json
           $release.url
-          foreach ($name in 'YOVI-Market-2.3.0-Setup.exe','Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
+          foreach ($name in 'YOVI-Market-2.4.0-Setup.exe','Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
             $asset = $release.assets | Where-Object name -eq $name
             if (!$asset -or !$asset.size) { throw "No se encontró el archivo $name" }
             Write-Output "$name $($asset.size) $($asset.url)"

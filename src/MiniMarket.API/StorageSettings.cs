@@ -99,7 +99,7 @@ internal sealed class StorageSettings(string path, string defaultConnection, Bac
             if (request.Kind == "secondary" && string.IsNullOrWhiteSpace(request.Path))
             {
                 Save(settings with { Backup = Backup with { SecondaryFolder = null } });
-                return new { message = "Segunda copia desactivada. Reinicia la API para aplicar el cambio." };
+                return new { message = "Segunda copia desactivada." };
             }
 
             var folder = CheckFolder(request.Path, request.Kind == "database");
@@ -128,7 +128,9 @@ internal sealed class StorageSettings(string path, string defaultConnection, Bac
                 default:
                     throw new ArgumentException("Selecciona un tipo de carpeta válido.");
             }
-            return new { message = "Carpeta válida y guardada. Reinicia la API para aplicar el cambio." };
+            return new { message = request.Kind == "database"
+                ? "Cambio de base programado. Reinicia la API para aplicar el cambio."
+                : "Carpeta de respaldo actualizada. Ya puedes crear una copia." };
         }
     }
 

@@ -21,6 +21,10 @@ body.general-page main h1{font:700 clamp(25px,2.15vw,34px)/1.2 'Segoe UI',sans-s
 #app-header .marketTools{display:flex;align-items:center;gap:4px;border-left:1px solid var(--bar-line);padding-left:10px}
 #app-header button,#app-header .marketTools a{display:grid;place-items:center;flex:none;width:36px;height:36px;background:transparent;border:0;box-shadow:none;color:var(--bar-text);border-radius:9px;cursor:pointer;min-height:0;padding:0}
 #app-header .marketIdentity{display:grid;font-size:11px;font-weight:500;gap:2px;line-height:1.22;margin-right:7px}
+#app-header .marketIdentity .pos-local{color:var(--bar-text)}
+[data-appearance=dark] #pos .tile strong{color:var(--bar-on)}
+[data-appearance=dark] #pos #cats button:not([aria-pressed=true]){color:var(--bar-text)}
+[data-appearance=dark] #pos #scanInput::placeholder{color:var(--bar-text);opacity:.85}
 #app-header .marketIdentity b{font-size:13px;max-width:98px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app-header .clock{display:block;font-size:13px;font-variant-numeric:tabular-nums;margin:0 10px 0 3px}
 #app-header svg{height:20px;width:20px;display:block}
@@ -73,3 +77,20 @@ body.general-page main h1{font:700 clamp(25px,2.15vw,34px)/1.2 'Segoe UI',sans-s
 }
 .sales-page #cashClosing{margin-top:18px}
 .sales-page #cashClosing summary{cursor:pointer;font-weight:600}
+
+.historyFilters,.pageStrip{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}
+.historyFilters label{display:grid;min-width:120px;gap:6px;color:var(--mm-muted);font-size:13px;font-weight:600}
+.historyFilters input,.historyFilters select{background:var(--mm-surface);border:1px solid var(--mm-line);border-radius:9px;color:var(--mm-ink);font:14px 'Segoe UI',sans-serif;height:40px;min-width:0;padding:8px 12px}
+#stationFilter{width:122px}.historyFilters button{min-height:40px}
+.sales-page .pageStrip{justify-content:flex-end;align-items:center;margin:14px 0 0;color:var(--mm-muted);font-size:14px}
+#salesHint{margin:0 0 13px;line-height:1.5}
+#salesRows .saleProduct{max-width:340px;white-space:normal;overflow-wrap:anywhere}
+#salesRows .cancelled{margin-left:9px;font-weight:600;font-size:12px;color:var(--mm-coral-ink)}
+#salesRows .money{white-space:nowrap}
+@media(max-width:650px){.historyFilters label{flex:1}#stationFilter{width:100%}.sales-page .pageStrip{justify-content:center}}
+
+.diskGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px;margin:18px 0 10px}
+.diskGrid>div{padding:14px 16px;border:1px solid var(--mm-line);border-radius:12px;font-size:13px;color:var(--mm-muted)}
+.diskGrid b{display:block;color:var(--mm-ink);font-size:17px;margin-top:6px;font-variant-numeric:tabular-nums}
+#storageHealth{color:var(--mm-muted);font-size:14px;line-height:1.55}
+#storageHealth[data-warning=true]{border-left:3px solid #d69224;padding:3px 12px;color:var(--mm-ink)}

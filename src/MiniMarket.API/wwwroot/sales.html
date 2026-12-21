@@ -12,9 +12,32 @@
   <header id="app-header" class="marketBar"></header>
   <div class="layout">
     <main>
-      <div class="heading"><div><h1>Historial de ventas</h1><div class="muted">Consulta las ventas recientes y vuelve a imprimir un recibo interno.</div></div><a class="button" href="/pos.html">＋ Nueva venta</a></div>
-      <section class="cards"><div class="card"><div class="card-label">Ventas de hoy</div><div class="card-value" id="todayCount">—</div></div><div class="card"><div class="card-label">Ingresos de hoy</div><div class="card-value" id="todayTotal">S/ 0.00</div></div><div class="card"><div class="card-label">Ventas guardadas</div><div class="card-value" id="allCount">—</div></div></section>
-      <section class="panel"><div class="toolbar"><div class="search"><input id="search" type="search" placeholder="Buscar por número o método de pago"></div><span class="pill" id="salesCount">Cargando…</span></div><div class="table-wrap"><table><thead><tr><th>VENTA</th><th>FECHA Y HORA</th><th>PRODUCTOS</th><th>MÉTODO DE PAGO</th><th>TOTAL</th><th>RECIBO</th></tr></thead><tbody id="salesRows"></tbody></table></div></section>
+      <div class="heading"><div><h1>Historial de ventas</h1><div class="muted">Filtra las ventas de tus cajas o escanea un recibo para reimprimirlo.</div></div><a class="button" href="/pos.html">＋ Nueva venta</a></div>
+      <form class="historyFilters" id="filters">
+        <label>Periodo<select id="range"><option value="today">Hoy</option><option value="yesterday">Ayer</option><option value="week">Últimos 7 días</option><option value="month">Este mes</option><option value="custom">Elegir fechas</option></select></label>
+        <label class="customDate" hidden>Desde<input id="from" type="date" min="2000-01-01"></label>
+        <label class="customDate" hidden>Hasta<input id="to" type="date" min="2000-01-01"></label>
+        <label>Caja<input id="stationFilter" maxlength="24" placeholder="Todas" list="boxes" autocomplete="off"><datalist id="boxes"></datalist></label>
+        <label>Pago<select id="payFilter"><option value="all">Todos</option><option value="cash">Efectivo</option><option value="Yape">Yape</option><option value="Plin">Plin</option><option value="wallet">Billeteras</option><option value="card">Tarjeta</option><option value="mixed">Mixto</option><option value="credit">Fiado</option></select></label>
+        <label>Estado<select id="stateFilter"><option value="all">Todos</option><option value="valid">Vigentes</option><option value="void">Anuladas</option></select></label>
+        <button type="submit" class="button">Actualizar</button>
+        <button type="reset" class="button secondary">Limpiar</button>
+      </form>
+      <section class="cards">
+        <div class="card"><div class="card-label">Ventas vigentes</div><div class="card-value" id="todayCount">—</div></div>
+        <div class="card"><div class="card-label">Total vendido · sin anulaciones</div><div class="card-value" id="todayTotal">—</div></div>
+        <div class="card"><div class="card-label">Ventas anuladas</div><div class="card-value" id="allCount">—</div></div>
+      </section>
+      <section class="panel">
+        <div class="toolbar">
+          <div class="search"><input id="search" type="search" aria-label="Buscar ventas" maxlength="120" placeholder="Recibo, producto, código, cliente o cajero"></div>
+          <span class="pill" id="salesCount" role="status">Cargando…</span>
+        </div>
+        <p id="salesHint" class="muted"></p>
+        <div class="table-wrap"><table><thead><tr><th>RECIBO</th><th>FECHA Y HORA</th><th>PRODUCTOS</th><th>PAGO</th><th>TOTAL</th><th>ACCIONES</th></tr></thead><tbody id="salesRows"></tbody></table></div>
+        <div class="pageStrip"><button class="small" id="prevPage" disabled>← Anterior</button>
+          <span id="pageLabel" aria-live="polite"></span><button class="small" id="nextPage" disabled>Siguiente →</button></div>
+      </section>
       <details class="panel" id="cashClosing" hidden>
         <summary>Cierre de caja de hoy</summary>
         <p id="cashExpected"></p>
@@ -27,55 +50,7 @@
     </main></div>
   <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script src="/js/market-art.js"></script><script src="/js/slip.js"></script>
-  <script>
-    let sales = [];
-    let canCancelSales = false;
-    const money = marketFormat.money;
-    const escapeHtml = marketFormat.escapeHtml;
-    const dateText = value => new Intl.DateTimeFormat('es-PE', { dateStyle:'short', timeStyle:'short' }).format(new Date(value));
-    const methodName = method => ({1:'Efectivo',2:'Tarjeta',3:'Billetera digital',4:'Mixto',5:'Fiado'}[method] || 'Otro');
-    async function loadSales() { const response = await fetch('/api/sales'); if (!response.ok) throw new Error('No se pudo cargar el historial.'); sales = await response.json(); render(); }
-    function render() {
-      const today = new Date().toLocaleDateString();
-      const todaySales = sales.filter(sale => !sale.cancelledAtUtc && new Date(sale.createdAtUtc).toLocaleDateString() === today);
-      document.querySelector('#todayCount').textContent = todaySales.length;
-      document.querySelector('#todayTotal').textContent = money(todaySales.reduce((sum,sale) => sum + Number(sale.total),0));
-      document.querySelector('#allCount').textContent = sales.length;
-      const query = document.querySelector('#search').value.trim().toLowerCase();
-      const visible = sales.filter(sale => ('v-'+String(sale.id).padStart(6,'0')).includes(query) || sale.number.toLowerCase().includes(query) || sale.walletKind?.toLowerCase().includes(query) || methodName(sale.paymentMethod).toLowerCase().includes(query));
-      document.querySelector('#salesCount').textContent = `${visible.length} venta${visible.length === 1 ? '' : 's'} recientes`;
-      document.querySelector('#salesRows').innerHTML = visible.length ? visible.map(sale => `<tr><td><div class="sale-number">V-${String(sale.id).padStart(6,'0')} · ${escapeHtml(sale.number)}</div>${sale.cancelledAtUtc ? '<div class="sub">Anulada</div>' : ''}</td><td>${dateText(sale.createdAtUtc)}</td><td>${sale.items.length} producto(s)<div class="sub">${escapeHtml(sale.cashier || '')}</div></td><td>${sale.paymentMethod===3?escapeHtml(sale.walletKind||'Yape / Plin'):methodName(sale.paymentMethod)+(sale.walletKind?' · '+escapeHtml(sale.walletKind):'')}</td><td class="money">${money(sale.total)}</td><td><button class="small" data-receipt="${sale.id}">Ver recibo</button> ${!sale.cancelledAtUtc && canCancelSales ? `<button class="small danger" data-cancel-sale="${sale.id}">Anular</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">No hay ventas que coincidan. Registra una desde Punto de venta.</td></tr>';
-    }
-    document.querySelector('#search').addEventListener('input', render);
-    storeSession.then(session => { canCancelSales = Boolean(session && !session.cashier); render(); });
-    document.querySelector('#salesRows').addEventListener('click', async event => {
-      const button = event.target.closest('[data-cancel-sale]');
-      if (!button || button.disabled) return;
-      const reason = window.prompt('Escribe el motivo de la anulación. Se devolverá todo el stock de esta venta.');
-      if (!reason?.trim() || !window.confirm('¿Confirmas la anulación completa?')) return;
-      button.disabled = true;
-      try {
-        const response = await fetch('/api/sales/' + button.dataset.cancelSale + '/cancel', {
-          method: 'POST', headers: { 'Content-Type':'application/json' }, body: JSON.stringify({ reason })
-        });
-        if (!response.ok) {
-          const error = await response.json().catch(() => null);
-          throw new Error(error?.message ?? 'No se pudo anular la venta.');
-        }
-        await loadSales();
-      } catch (error) { window.alert(error.message); }
-      finally { button.disabled = false; }
-    });
-    document.querySelector('#salesRows').addEventListener('click', async event => { const id = event.target.dataset.receipt; if (!id) return; const response = await fetch(`/api/sales/${id}`); if (!response.ok) return; showReceipt(await response.json()); });
-    document.querySelector('#search').addEventListener('keydown',async e=>{
-      if(e.key!=='Enter')return;
-      const match=e.target.value.trim().match(/^V-(\d+)$/i);
-      if(!match)return;
-      e.preventDefault();
-      try{showReceipt(await storeApi('sales/'+Number(match[1])))}catch{alert('No se encontró el recibo.')}
-    });
-    loadSales().catch(error => { document.querySelector('#salesRows').innerHTML = `<tr><td colspan="6" class="error">${escapeHtml(error.message)} Inicia la API desde Rider y actualiza.</td></tr>`; });
-  </script>
+  <script src="/js/sales-history.js"></script>
 <script src="/js/cash-closing.js"></script>
 </body>
 </html>

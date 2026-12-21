@@ -15,7 +15,7 @@ async function run(){
    try{if((await fetch(baseURL+'/api/health')).ok)break}catch{}
    await wait(230);
  }
- const browser=await chromium.launch({channel:'chrome',headless:true});
+ const browser=await chromium.launch({channel:process.env.YOVI_TEST_BROWSER||'chrome',headless:true});
  try{
    const context=await browser.newContext({baseURL,timezoneId:'America/Lima',viewport:{width:1366,height:768}});
    const p=await context.newPage(),errors=[];
@@ -81,6 +81,9 @@ async function run(){
    assert.equal(submitted.history[0].question,question);await p.click('#cancelSend');
    await p.click('a[href="#reposicion"]');await p.waitForSelector('#plans tr');
    assert.equal(await p.locator('#plans tr').count(),2);
+   await p.waitForSelector('#orderDownload');
+   assert.match(await p.innerText('#orderSummary'),/8\.00/);
+   assert.match(await p.getAttribute('#orderDownload','href'),/order.xlsx\?lead=3$/);
    await shot('stock');
    await p.click('[data-state=low]');assert.equal(await p.locator('#plans tr').count(),1);
    await p.click('a[href="#resumen"]');await p.waitForSelector('#dayTotals b');
@@ -103,6 +106,51 @@ async function run(){
      assert.ok(size[0]<=width+1);
      if(width===390)await shot('small');
    }
+   await p.setViewportSize({width:1366,height:768});
+   await p.goto('/settings.html#general');await p.waitForSelector('#createBackup');
+   await p.click('#createBackup');await p.waitForFunction(()=>document.querySelector('#storageStatus').textContent.includes('guardado'));
+   await p.selectOption('#backupList',{index:1});await p.click('#verifyBackup');
+   await p.waitForFunction(()=>document.querySelector('#storageStatus').textContent.includes('verificadas'));
+   console.log('UI PASS respaldo y verificación');
+   await post('products',{name:'Frijol',code:'72501',byWeight:true,stock:4,salePrice:8,purchaseCost:3,minimumStock:1});
+   await post('shifts/open',{amount:0});
+   await p.goto('/pos.html');await p.waitForSelector('.tile');
+   const scan=async q=>{await p.fill('#scanInput',q);await p.press('#scanInput','Enter')};
+   await scan('0.5*Croquetas');assert.match(await p.innerText('#saleError'),/decimales/);
+   await scan('0,750*72501');await p.waitForSelector('[data-action=weight]');
+   await p.keyboard.press('F8');assert.equal(await p.inputValue('#amountReceived'),'6.00');
+   const ids=[];
+   await p.route('**/api/sales',async r=>{
+     if(r.request().method()!=='POST')return r.continue();
+     ids.push(r.request().postDataJSON().requestId);
+     if(ids.length>1)return r.continue();
+     const saved=await r.fetch();
+     if(!saved.ok())throw Error('No se guardó la venta: '+saved.status());
+     return r.abort('failed'); // lost reply after the server accepted the payment
+   });
+   await p.click('#chargeButton');await p.waitForSelector('#retrySale:enabled');
+   assert.equal(await p.isDisabled('#shiftButton'),true);
+   await p.reload();await p.waitForSelector('#retrySale:enabled');await p.click('#retrySale');
+   await p.waitForSelector('#shiftButton:enabled');
+   assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
+   const history=await (await context.request.get('/api/sales/history')).json();
+   assert.equal(history.valid,1);assert.equal(history.amount,6);
+   const inventory=await (await context.request.get('/api/products')).json();
+   assert.equal(inventory.find(i=>i.name==='Frijol').stock,3.25);
+   await p.goto('/sales.html');await p.waitForSelector('#salesRows [data-receipt]');
+   await p.fill('#search','Frijol');await p.press('#search','Enter');
+   await p.waitForFunction(()=>document.querySelector('#salesCount').textContent==='1 resultado');
+   assert.match(await p.innerText('#todayTotal'),/6\.00/);
+   const date=history.from.split('-').reverse().join('/');
+   const shortDate=date.slice(0,6)+date.slice(-2);
+   const row=await p.innerText('#salesRows');
+   assert.ok(row.includes(shortDate)||row.includes(date),'Las fechas de venta y filtro deben coincidir en la zona horaria de la tienda');
+   await p.click('#salesRows [data-receipt]');await p.waitForSelector('#rollView[open]');
+   assert.ok((await p.innerText('#rollView')).includes(date));
+   await p.click('#closeReceipt');
+   await shot('history');
+   await p.selectOption('#payFilter','Yape');await p.waitForFunction(()=>document.querySelector('#todayCount').textContent==='0');
+   console.log('UI PASS kg, pago exacto, pérdida de confirmación, reapertura de caja y filtros de historial');
    assert.deepEqual(errors,[]);
    console.log('UI PASS permisos, navegación, conversación y diseño adaptable');
  }finally{await browser.close()}

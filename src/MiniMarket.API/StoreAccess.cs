@@ -8,6 +8,8 @@ namespace MiniMarket.API;
 
 public static class StoreAccess
 {
+    private static readonly string StoreZone = TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out var iana)
+        ? iana : TimeZoneInfo.Local.Id;
     public const string Cookie = "YoviOperator";
     public static string Station(HttpContext ctx) => ctx.Items[MiniMarketHost.SaleStationKey] as string ?? "P0001";
     public static string Cashier(HttpContext ctx) => ctx.Items["operator"] as string ?? "Local";
@@ -50,7 +52,7 @@ public static class StoreAccess
             ctx.Items["operator"] = session?.Name;
             if (request.Path == "/api/session" && HttpMethods.IsGet(request.Method))
             {
-                await ctx.Response.WriteAsJsonAsync(new { configured, name = session?.Name, cashier, station = Station(ctx) });
+                await ctx.Response.WriteAsJsonAsync(new { configured, name = session?.Name, cashier, station = Station(ctx), timeZone = StoreZone });
                 return;
             }
             var path = request.Path.Value!.TrimEnd('/').ToLowerInvariant();
@@ -141,7 +143,7 @@ public static class StoreAccess
         if (HttpMethods.IsPost(request.Method))
             return path is "/api/sales" or "/api/session/password" or "/api/session/login" or "/api/session/logout" or "/api/shifts/open" or "/api/shifts/close";
         if (!HttpMethods.IsGet(request.Method)) return false;
-        if (path is "/api/health" or "/api/products" or "/api/sales" or "/api/sales/period" or "/api/session" or "/api/shifts") return true;
+        if (path is "/api/health" or "/api/products" or "/api/sales" or "/api/sales/period" or "/api/sales/history" or "/api/session" or "/api/shifts") return true;
         return path is not null && path.StartsWith("/api/sales/", StringComparison.Ordinal) &&
             int.TryParse(path.AsSpan("/api/sales/".Length), out _);
     }

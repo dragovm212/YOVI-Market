@@ -11,7 +11,7 @@ public static partial class Insights
     private sealed record Plan(string Name, string? Code, int Id, decimal Stock, decimal MinimumStock, bool ByWeight,
         string? Category, DateOnly? ExpiresOn, int History, string Status, int? ExpiresIn, decimal Sold,
         decimal SoldToday, decimal Daily, decimal? Cover, decimal Order, decimal PurchaseCost, decimal SalePrice,
-        decimal EffectivePrice, DateOnly? PromoEnd);
+        decimal EffectivePrice, DateOnly? PromoEnd, string? LastSupplier);
     private sealed record Dashboard(decimal Value, decimal Prior, int? Peak, int Observed,
         List<Plan> Plans, decimal? Margin, bool Enabled, string Preview);
     private static readonly Dictionary<string,string> Topics = new()
@@ -27,6 +27,7 @@ public static partial class Insights
     {
         app.MapGet("/api/statistics", Statistics);
         app.MapGet("/api/insights", Summary);
+        app.MapGet("/api/insights/order.xlsx", OrderSheet);
         app.MapPost("/api/insights/ask", Ask);
         app.MapPost("/api/insights/context", Prepare);
         app.MapPost("/api/insights/chat", Chat);
@@ -104,6 +105,11 @@ public static partial class Insights
             DateTime.SpecifyKind(x.CreatedAtUtc, DateTimeKind.Utc).ToLocalTime()).ToList();
         var peak = past.GroupBy(t => t.Hour).OrderByDescending(g => g.Count()).Select(g => (int?)g.Key).FirstOrDefault();
         var observed = past.Count == 0 ? 0 : (now.Date - past.Min().Date).Days;
+        var newest = db.Purchases.GroupBy(x => x.ProductId).Select(g => g.Max(x => x.Id));
+        var suppliers = await (from purchase in db.Purchases.AsNoTracking()
+            join supplier in db.Suppliers on purchase.SupplierId equals supplier.Id
+            where newest.Contains(purchase.Id)
+            select new { purchase.ProductId, supplier.Name }).ToDictionaryAsync(x => x.ProductId, x => x.Name, ct);
         var products = await db.Products.AsNoTracking().Where(p => p.IsActive).ToListAsync(ct);
         var firstMoves = (await db.StockMovements.AsNoTracking().GroupBy(x => x.ProductId)
             .Select(g => new { Id = g.Key, Date = g.Min(x => x.CreatedAtUtc) }).ToListAsync(ct))
@@ -121,7 +127,7 @@ public static partial class Insights
                 history, status, expiresIn, sold, soldToday.GetValueOrDefault(p.Id), decimal.Round(rate, 3),
                 rate > 0 ? decimal.Round(p.Stock / rate, 1) : null,
                 p.ByWeight ? Math.Ceiling(restock * 1000)/1000 : Math.Ceiling(restock),
-                p.PurchaseCost, p.SalePrice, p.EffectivePrice, p.PromoEnd);
+                p.PurchaseCost, p.SalePrice, p.EffectivePrice, p.PromoEnd, suppliers.GetValueOrDefault(p.Id));
         }).OrderByDescending(x => x.Status == "out").ThenByDescending(x => x.Order > 0)
           .ThenBy(x => x.Cover ?? decimal.MaxValue).ToList();
         var anonymous = new {
