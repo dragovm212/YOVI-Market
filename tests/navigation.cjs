@@ -171,6 +171,7 @@ async function run(){
    const jobs=await p.evaluate(()=>window.jobs);
    assert.equal(jobs.length,1);assert.equal(jobs[0].printer,'POS-80-Series');
    assert.equal(jobs[0].mode,'windows');
+   assert.equal(jobs[0].pos80MarginMm,undefined); // Native default when no setting was saved
    assert.equal(Buffer.from(jobs[0].raster,'base64').length,jobs[0].rows*72);
    verifySpool(jobs[0]);
    assert.equal(jobs[0].paper,'80');
@@ -216,6 +217,27 @@ async function run(){
    await p.selectOption('#payFilter','Yape');await p.waitForFunction(()=>document.querySelector('#todayCount').textContent==='0');
    console.log('UI PASS kg, pago exacto, pérdida de confirmación, reapertura de caja y filtros de historial');
    await p.goto('/settings.html');await p.waitForSelector('#testPrint');
+   await p.evaluate(()=>{
+     marketDevices.desktop=true;
+     marketDevices.getPrinters=async()=>({printers:[{name:'POS-80-Series',isDefault:true,status:'Lista'},{name:'Otra'}]});
+     document.querySelector('#receiptMode').disabled=false;
+   });
+   await p.click('#refreshPrinters');
+   await p.waitForSelector('#pos80MarginMm:visible');
+   assert.equal(await p.inputValue('#pos80MarginMm'),'12');
+   await p.selectOption('#printerSelect','Otra');
+   assert.equal(await p.isVisible('#pos80MarginMm'),false);
+   await p.selectOption('#printerSelect','');
+   await p.selectOption('#receiptMode','driver');
+   assert.equal(await p.isVisible('#pos80MarginMm'),false);
+   await p.selectOption('#receiptMode','windows');
+   await p.selectOption('#pos80MarginMm','16');
+   assert.equal(await p.evaluate(()=>marketPreferences.get('pos80MarginMm','')),'16');
+   await p.selectOption('#paperSelect','58');
+   assert.equal(await p.isVisible('#pos80MarginMm'),false);
+   await p.selectOption('#paperSelect','80');
+   assert.equal(await p.inputValue('#pos80MarginMm'),'16');
+   console.log('UI PASS margen de corte por caja y solo en POS-80-Series');
    await p.evaluate(()=>{
      window.print=()=>{throw Error('Se abrió un diálogo')};
      marketDevices.desktop=true;
@@ -266,6 +288,7 @@ async function run(){
      await p.waitForFunction(()=>!document.querySelector('#rollView').open||!document.querySelector('#printWarning').hidden);
      if(await p.isVisible('#printWarning'))throw Error('No se pudo componer ESC/POS: '+await p.innerText('#printWarning'));
      const sample=await p.evaluate(()=>window.lastTicket);
+     assert.equal(sample.pos80MarginMm,mm==='80'?16:undefined);
      const bits=Buffer.from(sample.raster,'base64'), stride=mm==='80'?72:48;
      assert.equal(bits.length,sample.rows*stride);
      assert.ok(bits.subarray(-stride*125).filter(b=>b!==0).length>400,'Falta el pie del recibo');

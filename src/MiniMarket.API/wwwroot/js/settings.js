@@ -3,6 +3,10 @@
   const printerStatus = document.querySelector('#printerStatus');
   const paperSelect = document.querySelector('#paperSelect');
   const auto = document.querySelector('#autoReceipt'), mode = document.querySelector('#receiptMode');
+  const margin = document.querySelector('#pos80MarginMm');
+  margin.value = marketPreferences.get('pos80MarginMm','12');
+  if (!margin.value) margin.value = '12';
+  margin.onchange = () => savePreference('pos80MarginMm',margin.value);
   const thermal = mode.querySelector('[value=thermal]');
   function describe() {
     thermal.disabled = paperSelect.value === 'sheet' || !printerSelect.value;
@@ -13,7 +17,9 @@
     auto.disabled = !marketDevices.desktop || mode.value === 'dialog';
     auto.checked = !auto.disabled && marketPreferences.get('autoReceipt','1') === '1';
     const selected = printerSelect.value || printers.find(item => item.isDefault)?.name;
-    const direct80 = mode.value === 'windows' && paperSelect.value === '80' && selected?.toUpperCase() === 'POS-80-SERIES';
+    const direct80 = (mode.value === 'windows' || mode.value === 'thermal') &&
+      paperSelect.value === '80' && selected?.toUpperCase() === 'POS-80-SERIES';
+    document.querySelector('#pos80MarginOptions').hidden = !marketDevices.desktop || !direct80;
     document.querySelector('#printHelp').textContent = !marketDevices.desktop ?
       'Para imprimir sin diálogos abre la aplicación de Windows.' : mode.value === 'dialog' ?
       'La vista previa y el selector aparecerán antes de imprimir.' : mode.value === 'thermal' ?

@@ -119,8 +119,13 @@ async function submit(){
       (!job.printer || job.printer.toUpperCase()==='POS-80-SERIES');
     if(job.mode==='thermal' && (!job.printer || job.paper==='sheet'))
       throw Error('Selecciona la ticketera por nombre y el ancho del rollo en Configuración.');
-    if(job.mode==='thermal' || automatic)
+    if(job.mode==='thermal' || automatic){
+      if(job.paper==='80' && (!job.printer || job.printer.toUpperCase()==='POS-80-SERIES')){
+        const margin=marketPreferences.get('pos80MarginMm','');
+        if(/^(0|4|8|12|16|20)$/.test(margin))job.pos80MarginMm=Number(margin);
+      }
       Object.assign(job,await rasterize(paper.firstElementChild,job.paper));
+    }
     document.documentElement.dataset.printReceipt='active';
     await marketDevices.request('receipt.print',job,45000);
   }finally{

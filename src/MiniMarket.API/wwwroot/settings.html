@@ -119,6 +119,18 @@
             <option value="dialog">Elegir impresora en cada impresión</option>
           </select>
           <p id="printHelp"></p>
+          <div id="pos80MarginOptions" hidden>
+            <label for="pos80MarginMm">Margen adicional antes del corte</label>
+            <select id="pos80MarginMm">
+              <option value="0">Sin margen adicional</option>
+              <option value="4">4 mm</option>
+              <option value="8">8 mm</option>
+              <option value="12">12 mm · recomendado</option>
+              <option value="16">16 mm</option>
+              <option value="20">20 mm</option>
+            </select>
+            <p>Si se corta el número debajo de las barras, sube un nivel. Si sobra papel, baja uno.</p>
+          </div>
           <label for="samplePayment">Ejemplo de recibo</label>
           <select id="samplePayment">
             <option value="cash">Efectivo con vuelto</option>
