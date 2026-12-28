@@ -59,7 +59,7 @@ async function rasterize(original,format){
   const dots=format==='58'?384:576;
   const rect=original.getBoundingClientRect(), scale=dots/rect.width;
   const rows=Math.ceil(rect.height*scale)+2;
-  if(rows>30000)throw Error('Recibo demasiado largo para ESC/POS. Usa el modo Windows.');
+  if(!Number.isFinite(rows)||rows<1||rows>30000)throw Error('Tamaño no válido para ESC/POS. Revisa el recibo o usa el controlador de Windows.');
   const copy=original.cloneNode(true);
   const logo=original.querySelector('img');
   if(logo){
@@ -84,16 +84,22 @@ async function rasterize(original,format){
   ctx.fillStyle='white';ctx.fillRect(0,0,dots,rows);
   ctx.drawImage(image,0,0);
   const data=ctx.getImageData(0,0,dots,rows).data, packed=new Uint8Array(dots*rows/8);
-  let dark=0;
   for(let i=0;i<data.length;i+=4){
     if((data[i]*3+data[i+1]*6+data[i+2])<1650){
-      packed[i>>5]|=128>>((i>>2)&7);dark++;
+      packed[i>>5]|=128>>((i>>2)&7);
     }
   }
-  if(dark<500)throw Error('No se pudo preparar la imagen de la ticketera.');
+  // Reject a clipped image before opening a job. A visible logo alone is not enough.
+  for(const selector of ['.slipLines','.slipTotal','footer svg','footer div']){
+    const region=original.querySelector(selector).getBoundingClientRect();
+    const start=Math.max(0,Math.floor((region.top-rect.top)*scale));
+    const end=Math.min(rows,Math.ceil((region.bottom-rect.top)*scale));
+    if(!packed.subarray(start*dots/8,end*dots/8).some(byte=>byte!==0))
+      throw Error('El recibo quedó incompleto. No se envió a la ticketera.');
+  }
   let out='';
   for(let i=0;i<packed.length;i+=8192)out+=String.fromCharCode(...packed.subarray(i,i+8192));
-  return btoa(out);
+  return {raster:btoa(out),rows};
 }
 async function submit(){
   if(printing)throw Error('Hay otro recibo en impresión.');
@@ -106,11 +112,15 @@ async function submit(){
     const height=measureSlip();
     if(!direct()){window.print();return}
     if($('printerIndicator')?.dataset.state==='error')throw Error('Revisa la impresora y el papel.');
-    const job={printer:marketPreferences.get('printer',''),paper:document.documentElement.dataset.paper,height};
-    if(mode()==='thermal' && job.paper!=='sheet'){
-      if(!job.printer)throw Error('Selecciona la ticketera por nombre en Configuración.');
-      job.raster=await rasterize(paper.firstElementChild,job.paper);
-    }
+    const job={printer:marketPreferences.get('printer',''),paper:document.documentElement.dataset.paper,height,mode:mode()};
+    // A blank selection follows the current Windows default. The desktop verifies the
+    // actual queue before using the bitmap, even if the default changed during checkout.
+    const automatic=job.mode==='windows' && job.paper==='80' &&
+      (!job.printer || job.printer.toUpperCase()==='POS-80-SERIES');
+    if(job.mode==='thermal' && (!job.printer || job.paper==='sheet'))
+      throw Error('Selecciona la ticketera por nombre y el ancho del rollo en Configuración.');
+    if(job.mode==='thermal' || automatic)
+      Object.assign(job,await rasterize(paper.firstElementChild,job.paper));
     document.documentElement.dataset.printReceipt='active';
     await marketDevices.request('receipt.print',job,45000);
   }finally{

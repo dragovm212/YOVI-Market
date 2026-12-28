@@ -21,6 +21,15 @@ internal sealed class ReceiptPrinter
         return match;
     }
 
+    // Match the actual installed queue, including when the cashier uses the Windows default.
+    internal static bool UseRaster(string mode, string roll, string printer) => mode switch
+    {
+        "windows" => roll == "80" && string.Equals(printer, "POS-80-Series", StringComparison.OrdinalIgnoreCase),
+        "thermal" when roll is "58" or "80" => true,
+        "driver" => false,
+        _ => throw new InvalidOperationException("Revisa el modo de impresión y el ancho del papel en Configuración.")
+    };
+
     internal async Task PrintAsync(CoreWebView2 browser, JsonElement job)
     {
         if (printing) throw new InvalidOperationException("Ya hay un recibo en impresión.");
@@ -36,13 +45,18 @@ internal sealed class ReceiptPrinter
             var printer = await Task.Run(() => SelectPrinter(saved, new PrinterSettings().PrinterName,
                 PrinterSettings.InstalledPrinters.Cast<string>()));
             if (browser.Source != source) throw new InvalidOperationException("La pantalla cambió antes de imprimir.");
-            if (job.TryGetProperty("raster", out var bits))
+            var mode = job.TryGetProperty("mode", out var preference) ? preference.GetString() : null;
+            var hasRaster = job.TryGetProperty("raster", out var bits);
+            // Requests from an older view used 'raster' only for explicit ESC/POS.
+            if (UseRaster(mode ?? (hasRaster ? "thermal" : "windows"), roll, printer))
             {
-                if (roll == "sheet" || string.IsNullOrWhiteSpace(saved))
-                    throw new InvalidOperationException("Selecciona la ticketera y el ancho de rollo para usar ESC/POS.");
+                if (mode == "thermal" && string.IsNullOrWhiteSpace(saved))
+                    throw new InvalidOperationException("Selecciona la ticketera por nombre en Configuración.");
+                if (!hasRaster || !job.TryGetProperty("rows", out var rows) || !rows.TryGetInt32(out var count))
+                    throw new InvalidOperationException("Falta la imagen completa del recibo. Vuelve a abrir YOVI antes de reimprimir.");
                 var pixels = bits.GetBytesFromBase64();
                 int dots = roll == "58" ? 384 : 576;
-                await Task.Run(() => Send(printer, Encode(pixels, dots)));
+                await Task.Run(() => Send(printer, Encode(pixels, dots, count)));
                 return;
             }
             var settings = browser.Environment.CreatePrintSettings();
@@ -69,22 +83,37 @@ internal sealed class ReceiptPrinter
     }
 
     // GS v 0. Generate the commands here from a bounded, fixed-width monochrome bitmap.
-    internal static byte[] Encode(byte[] pixels, int width)
+    internal static byte[] Encode(byte[] pixels, int width, int rows)
     {
         var stride = width / 8;
-        if (width is not (384 or 576) || pixels.Length == 0 || pixels.Length % stride != 0 || pixels.Length / stride > 30000)
+        if (width is not (384 or 576) || rows is < 1 or > 30000 || pixels.Length != rows * stride)
             throw new InvalidOperationException("Imagen fuera del tamaño de la ticketera.");
         using var output = new MemoryStream();
         output.Write([0x1b, 0x40]);
         for (int offset = 0; offset < pixels.Length;)
         {
-            int rows = Math.Min(128, (pixels.Length - offset) / stride);
-            output.Write([0x1d, 0x76, 0x30, 0, (byte)stride, 0, (byte)rows, 0]);
-            output.Write(pixels, offset, rows * stride);
-            offset += rows * stride;
+            // Keep each image strip below 2 KiB even at 576 dots.
+            int lines = Math.Min(24, (pixels.Length - offset) / stride);
+            output.Write([0x1d, 0x76, 0x30, 0, (byte)stride, 0, (byte)lines, 0]);
+            output.Write(pixels, offset, lines * stride);
+            offset += lines * stride;
         }
-        output.Write([0x1d, 0x56, 0x41, 3]);
+        // Feed three lines before the cut, even if the printer has a manual tear bar.
+        output.Write([0x1b, 0x64, 3, 0x1d, 0x56, 0]);
         return output.ToArray();
+    }
+
+    internal static void WriteAll(byte[] job, Func<byte[], int> write)
+    {
+        // A successful WritePrinter can accept fewer bytes than requested. Never replay a prefix.
+        for (int offset = 0; offset < job.Length;)
+        {
+            var part = job[offset..Math.Min(offset + 4096, job.Length)];
+            int written = write(part);
+            if (written <= 0 || written > part.Length)
+                throw new InvalidOperationException("Envío ESC/POS incompleto. Revisa la cola antes de reimprimir.");
+            offset += written;
+        }
     }
 
     private static void Send(string name, byte[] job)
@@ -96,9 +125,11 @@ internal sealed class ReceiptPrinter
         {
             var info = new Document { Name = "YOVI Market · Recibo", Format = "RAW" };
             started = StartDocPrinter(handle, 1, ref info) != 0;
-            if (!started || !StartPagePrinter(handle) || !WritePrinter(handle, job, job.Length, out int count) ||
-                count != job.Length || !EndPagePrinter(handle) || !EndDocPrinter(handle))
-                throw new InvalidOperationException("Envío ESC/POS incompleto. Comprueba la ticketera antes de reimprimir.");
+            if (!started || !StartPagePrinter(handle))
+                throw new InvalidOperationException("Windows no pudo iniciar el recibo en la ticketera.");
+            WriteAll(job, part => WritePrinter(handle, part, part.Length, out int count) ? count : -1);
+            if (!EndPagePrinter(handle) || !EndDocPrinter(handle))
+                throw new InvalidOperationException("Windows no confirmó el envío. Revisa la cola antes de reimprimir.");
             started = false;
         }
         finally
