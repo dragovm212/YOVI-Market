@@ -1,6 +1,14 @@
-# YOVI Market 2.4.0
+# YOVI Market 2.5.0
 
 [Descargar el instalador de Windows x64](https://github.com/dragovm212/YOVI-Market/releases/latest) · [Requisitos de Windows](Instalar-Requisitos-YOVI-Market.cmd)
+
+### Novedades de 2.5.0
+
+- **Cobrar e imprimir.** En la aplicación para Windows, selecciona una vez la impresora y el papel de cada caja en Configuración. Al cobrar una venta confirmada, la aplicación la envía directamente a la impresora. Para elegir cuándo imprimir desactiva **Imprimir al cobrar**. En el navegador se mantiene el diálogo. Si falla el papel o la conexión, revisa la cola y reimprime desde Ventas sin repetir el cobro.
+- **Rollos de 58 y 80 mm.** El modo Windows pide el largo del recibo, sin cabeceras ni pies del navegador. Si el controlador usa una hoja fija, configura el rollo en Windows o elige por nombre una térmica ESC/POS compatible de 203 ppp y selecciona ESC/POS. Prueba el corte y el ancho con **Ver e imprimir prueba** antes de abrir la caja. La alimentación mínima depende del equipo.
+- La barra conserva Caja, Ventas, Productos, Inventario, Estadísticas y YOVI IA. **Gestión** agrupa Conteo, Compras, Proveedores, Precios, Gastos, Fiados, Reportes y Usuarios. Los permisos de cajero se mantienen.
+- **Avisos de tienda.** La campana reúne faltantes, stock al mínimo, vencimientos a 14 días y el producto presente en más ventas distintas de los últimos 60 minutos. Si no hubo ventas busca el líder de hoy o ayer. Ignora las anulaciones y resuelve empates por nombre. Se actualiza al vender y cada minuto con la ventana visible. Funciona en la red local sin Gemini.
+- En **Configuración → Gemini**, los administradores con clave pueden elegir **Permitir siempre** y activar la sugerencia diaria. Se envía un resumen limitado por usuario y estación al abrir Caja. La sugerencia de apertura se identifica con su hora, mientras que las cifras de la campana se actualizan durante el turno.
 
 ### Novedades de 2.4.0
 
@@ -25,7 +33,7 @@
 ### Actualizar las cajas
 
 1. En la PC principal, crea un respaldo en **Configuración → Base de datos y respaldos**. Termina los cobros y sal de YOVI Market en ambas computadoras.
-2. Instala `YOVI-Market-2.4.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
+2. Instala `YOVI-Market-2.5.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
 3. Abre primero la principal y comprueba el inventario y las ventas anteriores. El programa genera una copia previa a la migración junto a la base de datos. Abre la otra caja y verifica que muestre el mismo catálogo.
 4. Las versiones deben coincidir entre cajas. El instalador lleva .NET 10 y, si falta WebView2, descarga su instalador desde Microsoft. En ese caso se necesita internet.
 
@@ -66,7 +74,7 @@ Si cambia la IP de la PC principal, la caja intenta encontrarla por el nombre de
 
 Si se corta la red al cobrar, usa **Confirmar operación pendiente**. Se conserva el identificador original para evitar repetir un cobro. La PC principal debe estar disponible para confirmar ventas.
 
-En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.4.0`, adjunta `YOVI-Market-2.4.0-Setup.exe` y genera el archivo con el argumento `-Version 2.4.0`.
+En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.5.0`, adjunta `YOVI-Market-2.5.0-Setup.exe` y genera el archivo con el argumento `-Version 2.5.0`.
 
 ## Desarrollo
 
@@ -105,10 +113,10 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 Instala [Inno Setup](https://jrsoftware.org/isdl.php) y ejecuta este comando desde la raíz.
 
 ```powershell
-pwsh -File installer/build.ps1 -Version 2.4.0
+pwsh -File installer/build.ps1 -Version 2.5.0
 ```
 
-El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.4.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.5.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
 
 Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Puedes incluir un instalador de WebView2 firmado por Microsoft con `-WebViewInstaller`. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 
@@ -161,9 +169,9 @@ También puedes pasar `-LegacyDatabase "C:\Ruta\respaldo-anterior.db"` con una c
 - Historial de ventas: consulta de ventas recientes y reimpresión de recibo interno.
 - Gastos: registro y consulta por periodo.
 - Reportes: resumen de ventas y gastos en la API y exportación a Excel de ventas, gastos e inventario.
-- Dispositivos: consulta en Windows del estado de las impresoras instaladas; el recibo se imprime mediante el diálogo de impresión del navegador.
+- **Dispositivos.** Consulta del estado de las impresoras de Windows, impresión directa de recibos y vista previa opcional.
 
-Los recibos son internos y el sistema aún no se conecta con SUNAT. En Configuración puedes probar el lector USB, consultar las impresoras instaladas en Windows y elegir un recibo de 58 mm, de 80 mm o para hoja. En el cuadro de impresión debes confirmar el dispositivo y el papel compatible con su controlador. El resumen estima la utilidad neta restando de los ingresos el costo de los productos vendidos y los gastos registrados.
+Los recibos son internos y el sistema aún no se conecta con SUNAT. En Configuración puedes probar el lector USB, consultar las impresoras instaladas en Windows y elegir un recibo de 58 mm, de 80 mm o para hoja. Selecciona una impresora física y el tamaño compatible con su controlador. En la versión web se sigue usando el cuadro de impresión del navegador. El resumen estima la utilidad neta restando de los ingresos el costo de los productos vendidos y los gastos registrados.
 
 En **Configuración → Base de datos y respaldos**, usa el selector de Windows para elegir las tres carpetas. El sistema comprueba que existan, sean escribibles y dispongan de espacio. Para la base activa usa una carpeta local. Las carpetas sincronizadas y de red se pueden usar para copias.
 

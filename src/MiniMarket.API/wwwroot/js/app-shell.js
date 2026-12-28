@@ -7,6 +7,7 @@
     ['debts','Fiados'], ['prices','Precios'], ['statistics','Estadísticas'], ['reports','Reportes'],
     ['operators','Usuarios'], ['assistant','YOVI IA']
   ];
+  const primary = ['pos','sales','index','inventory','statistics','assistant'];
   const storeViews = ['purchases','suppliers','debts','prices','operators'];
   const path = location.pathname.split('/').pop().replace(/\.html$/,'') || 'index';
   const view = new URLSearchParams(location.search).get('view');
@@ -24,6 +25,8 @@
     statistics:icon('M3 3v17h18 M7 14l4-5 3 2 6-7 M16 4h4v4'),
     assistant:icon('M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10z')
   };
+  const grid = icon('M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z');
+  const bell = icon('M5 9a7 7 0 1 1 14 0c0 5 2 6 2 8H3c0-2 2-3 2-8M9 20a3 3 0 0 0 6 0');
   const gear = icon('M10 2h4l.55 2.7 1.8 1 2.6-.8 2 3.4-2 1.9v3.6l2 1.9-2 3.4-2.6-.8-1.8 1L14 22h-4l-.55-2.7-1.8-1-2.6.8-2-3.4 2-1.9v-3.6l-2-1.9 2-3.4 2.6.8 1.8-1z M15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0');
   const key = icon('M10 14a5.5 5.5 0 1 0-1.4-1.4L2 19v3h4v-3h3v-3z M15 8h.01');
   const lock = icon('M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2');
@@ -33,7 +36,9 @@
     '<div class="moduleRail"><button class="railBack" aria-label="Pestañas anteriores">'+arrow+'</button>' +
     '<nav id="navigation" aria-label="Secciones de YOVI Market"></nav>' +
     '<button class="railNext" aria-label="Pestañas siguientes">'+arrow+'</button></div>' +
-    '<div class="marketTools"><span class="marketIdentity"><b id="username"></b><span class="pos-local" id="station"></span></span>' +
+    '<div class="moduleMenu" hidden id="moduleMenu"><button id="manage" aria-expanded="false" aria-controls="moduleLinks" title="Gestión" aria-label="Gestión">'+grid+'<span>Gestión</span></button>'+
+    '<div id="moduleLinks" hidden><section><h3>Mercadería</h3><div id="supplyLinks"></div></section><section><h3>Administración</h3><div id="officeLinks"></div></section></div></div>'+
+    '<div class="marketTools"><button id="alertBell" aria-label="Avisos de tienda" aria-expanded="false" aria-controls="storeAlerts" title="Avisos de tienda">'+bell+'<b hidden></b></button><span class="marketIdentity"><b id="username"></b><span class="pos-local" id="station"></span></span>' +
     '<time class="clock"></time>' +
     (active === 'pos' ? '<button id="changeKey" title="Cambiar mi clave" aria-label="Cambiar mi clave">'+key+'</button>' : '') +
     '<a href="/settings.html" title="Configuración" aria-label="Configuración" id="settingsGear" hidden>'+gear+'</a>' +
@@ -78,6 +83,16 @@
     if (!allowed.some(([k])=>k===active) && !(settings && active==='settings')) {
       location.replace('/pos.html'); return null;
     }
+    const menu=host.querySelector('#moduleMenu'), manage=host.querySelector('#manage'), links=host.querySelector('#moduleLinks');
+    menu.hidden=session.cashier;
+    function toggleMenu(open){
+      links.hidden=!open;manage.setAttribute('aria-expanded',String(open));
+      if(open)window.dispatchEvent(new Event('yovi:menu'));
+    }
+    manage.onclick=()=>toggleMenu(links.hidden);
+    document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))toggleMenu(false)});
+    document.addEventListener('focusin',e=>{if(!menu.contains(e.target))toggleMenu(false)});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!links.hidden){toggleMenu(false);manage.focus()}});
     for (const [k,label] of allowed) {
       const a = document.createElement('a');
       a.href = storeViews.includes(k) ? '/store.html?view='+k : k==='index' ? '/' : '/'+k+'.html';
@@ -85,7 +100,11 @@
       if(symbols[k])a.innerHTML=symbols[k];
       a.append(label);
       if (k===active) a.setAttribute('aria-current','page');
-      nav.append(a);
+      if (primary.includes(k)) nav.append(a);
+      else {
+        host.querySelector(['count','purchases','suppliers','prices'].includes(k)?'#supplyLinks':'#officeLinks').append(a);
+        if(k===active){manage.classList.add('current');manage.querySelector('span').textContent=label}
+      }
     }
     const config=host.querySelector('#settingsGear');
     config.hidden=!settings;
@@ -99,6 +118,8 @@
     new ResizeObserver(fit).observe(rail);
     document.fonts.ready.then(fit);
     fit();
+    const alerts=document.createElement('script');
+    alerts.src='/js/register-alerts.js';document.body.append(alerts);
     return session;
   }).catch(()=>{ host.querySelector('#station').textContent='Sin conexión'; return null; });
   addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });

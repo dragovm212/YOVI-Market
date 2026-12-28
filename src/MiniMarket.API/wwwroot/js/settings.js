@@ -2,13 +2,33 @@
   const printerSelect = document.querySelector('#printerSelect');
   const printerStatus = document.querySelector('#printerStatus');
   const paperSelect = document.querySelector('#paperSelect');
+  const auto = document.querySelector('#autoReceipt'), mode = document.querySelector('#receiptMode');
+  const thermal = mode.querySelector('[value=thermal]');
+  function describe() {
+    thermal.disabled = paperSelect.value === 'sheet' || !printerSelect.value;
+    if (thermal.disabled && mode.value === 'thermal') {
+      mode.value = 'windows';
+      savePreference('receiptMode','windows');
+    }
+    auto.disabled = !marketDevices.desktop || mode.value === 'dialog';
+    auto.checked = !auto.disabled && marketPreferences.get('autoReceipt','1') === '1';
+    document.querySelector('#printHelp').textContent = !marketDevices.desktop ?
+      'Para imprimir sin diálogos abre la aplicación de Windows.' : mode.value === 'dialog' ?
+      'La vista previa y el selector aparecerán antes de imprimir.' : mode.value === 'thermal' ?
+      'Solo para equipos ESC/POS. La ticketera recibe la imagen del recibo y la orden de corte. Haz una prueba antes de vender.' :
+      'Si sobra papel, elige el rollo en las preferencias de Windows o selecciona por nombre una ticketera compatible y prueba ESC/POS.';
+  }
+  auto.onchange=()=>savePreference('autoReceipt',auto.checked?'1':'0');
+  mode.onchange=()=>{savePreference('receiptMode',mode.value);describe()};
+  mode.value=marketPreferences.get('receiptMode','windows');
+  mode.disabled=!marketDevices.desktop;
   let printers = [];
   let printerMessage = '';
 
   const savePreference = (key, value) => {
     const saved = marketPreferences.set(key, value);
     document.querySelector('#preferenceResult').textContent = saved
-      ? 'Preferencias guardadas en este navegador.'
+      ? 'Preferencias guardadas para esta caja.'
       : 'El navegador no pudo guardar la preferencia.';
   };
 
@@ -45,6 +65,7 @@
         printerMessage = 'La impresora elegida no aparece en la consulta de Windows.';
       }
       printerSelect.value = selected;
+      describe();
       showPrinterStatus();
     } catch (error) {
       printerStatus.textContent = error.message;
@@ -56,12 +77,14 @@
 
   printerSelect.addEventListener('change', () => {
     savePreference('printer', printerSelect.value);
+    describe();
     showPrinterStatus();
   });
   paperSelect.value = document.documentElement.dataset.paper;
   paperSelect.addEventListener('change', () => {
     document.documentElement.dataset.paper = paperSelect.value;
     savePreference('paper', paperSelect.value);
+    describe();
   });
 
   document.querySelector('#refreshPrinters').addEventListener('click', loadPrinters);
@@ -83,6 +106,8 @@
     }, {sample:true});
   });
 
+  if (!marketDevices.desktop) describe();
+  else auto.checked=marketPreferences.get('autoReceipt','1')==='1';
   loadPrinters();
 
 })();

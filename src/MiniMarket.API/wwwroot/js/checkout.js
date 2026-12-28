@@ -15,7 +15,10 @@ const price = product => product.effectivePrice ?? product.salePrice;
 const cents = n => Math.round(Number(n) * 100);
 const lineCents = row => Math.round(cents(price(row.product)) * Math.round(row.quantity * 1000) / 1000);
 const amount = id => cents($(id).value || 0);
-const message = text => { $('saleError').textContent = text; };
+const message = (text,success=false) => {
+  $('saleError').dataset.success=String(success);
+  $('saleError').textContent=text;
+};
 const lines = () => Array.from(cart.values());
 const method = () => Number($('paymentMethod').value);
 function loadLocal(key, fallback) {
@@ -329,14 +332,23 @@ async function sendSale() {
     saveCart();
     saveLocal('pending', null);
     pending = null;
-    try { showReceipt(sale); message(''); }
-    catch { message('Venta registrada. Abre el recibo desde Ventas.'); }
+    try {
+      message('');
+      $('chargeButton').textContent = 'Venta guardada…';
+      if(await finishReceipt(sale)){
+        const ref='V-'+String(sale.id).padStart(6,'0');
+        message(ref+' guardada · '+money(sale.total)+(sale.change>0?' · Vuelto '+money(sale.change):'')+' · Recibo enviado',true);
+      }
+    } catch (e) {
+      message('Venta guardada. '+e.message+' Para reimprimir, entra en Ventas. No vuelvas a cobrar.');
+    }
+    window.dispatchEvent(new Event('yovi:sold'));
     try { saveLocal('counts', counts); } catch { /* El conteo local de favoritos es opcional. */ }
   } catch (error) {
     message(error.message);
   } finally {
     sending = false;
-    $('chargeButton').textContent = 'Cobrar y guardar venta';
+    $('chargeButton').textContent = 'Cobrar';
     renderCart();
     await refresh();
   }

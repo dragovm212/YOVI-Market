@@ -17,6 +17,7 @@ internal sealed class MainWindow : Form
     private readonly Icon marketIcon;
     private readonly ScannerRegistration scanner;
     private readonly ReleaseUpdates updates;
+    private readonly ReceiptPrinter receiptPrinter = new();
     private readonly WindowsPrinterStatusService printers = new();
     private readonly System.Windows.Forms.Timer scannerTimer = new() { Interval = 25000 };
     private string? registration;
@@ -138,6 +139,15 @@ internal sealed class MainWindow : Form
                 case "updates.check":
                     if (new Uri(source).AbsolutePath != "/settings.html") return;
                     Reply(id, await updates.CheckAsync(true));
+                    break;
+                case "receipt.print":
+                    var origin = new Uri(source).AbsolutePath;
+                    if (origin is not ("/pos.html" or "/sales.html" or "/settings.html") ||
+                        !IsLocal(view.CoreWebView2.Source) || new Uri(view.CoreWebView2.Source).AbsolutePath != origin ||
+                        json.Length > 3_000_000)
+                        throw new InvalidOperationException("Vuelve a abrir el recibo antes de imprimir.");
+                    await receiptPrinter.PrintAsync(view.CoreWebView2, request);
+                    Reply(id, new { submitted = true });
                     break;
                 case "devices.printers":
                     var result = await Task.Run(() => printers.GetPrintersAsync());

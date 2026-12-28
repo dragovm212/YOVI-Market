@@ -27,6 +27,8 @@ public static partial class Insights
     {
         app.MapGet("/api/statistics", Statistics);
         app.MapGet("/api/insights", Summary);
+        app.MapGet("/api/alerts", Alerts);
+        app.MapPost("/api/alerts/advice", AlertAdvice);
         app.MapGet("/api/insights/order.xlsx", OrderSheet);
         app.MapPost("/api/insights/ask", Ask);
         app.MapPost("/api/insights/context", Prepare);
