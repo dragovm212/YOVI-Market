@@ -1,6 +1,11 @@
-# YOVI Market 2.5.1
+# YOVI Market 2.5.2
 
 [Descargar el instalador de Windows x64](https://github.com/dragovm212/YOVI-Market/releases/latest) · [Requisitos de Windows](Instalar-Requisitos-YOVI-Market.cmd)
+
+### Novedades de 2.5.2
+
+- **Corte del recibo en POS-80-Series.** Con rollo de 80 mm y modo Automático o ESC/POS, YOVI solicita que el papel avance hasta la cuchilla antes de cortar. Conserva el código de barras y su número al final del recibo.
+- En **Configuración → Impresora de recibos → Corte del recibo** selecciona **Avanzar hasta la cuchilla** y usa **Ver e imprimir prueba**. Si la ticketera no reconoce esa orden, prueba **Avance fijo · +16 mm**. En avance fijo, cada caja puede ajustar el margen adicional entre 0 y 20 mm. Las demás impresoras conservan el avance anterior.
 
 ### Novedades de 2.5.1
 
@@ -38,7 +43,7 @@
 ### Actualizar las cajas
 
 1. En la PC principal, crea un respaldo en **Configuración → Base de datos y respaldos**. Termina los cobros y sal de YOVI Market en ambas computadoras.
-2. Instala `YOVI-Market-2.5.1-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
+2. Instala `YOVI-Market-2.5.2-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
 3. Abre primero la principal y comprueba el inventario y las ventas anteriores. El programa genera una copia previa a la migración junto a la base de datos. Abre la otra caja y verifica que muestre el mismo catálogo.
 4. Las versiones deben coincidir entre cajas. El instalador lleva .NET 10 y, si falta WebView2, descarga su instalador desde Microsoft. En ese caso se necesita internet.
 
@@ -79,7 +84,7 @@ Si cambia la IP de la PC principal, la caja intenta encontrarla por el nombre de
 
 Si se corta la red al cobrar, usa **Confirmar operación pendiente**. Se conserva el identificador original para evitar repetir un cobro. La PC principal debe estar disponible para confirmar ventas.
 
-En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.5.1`, adjunta `YOVI-Market-2.5.1-Setup.exe` y genera el archivo con el argumento `-Version 2.5.1`.
+En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.5.2`, adjunta `YOVI-Market-2.5.2-Setup.exe` y genera el archivo con el argumento `-Version 2.5.2`.
 
 ## Desarrollo
 
@@ -118,10 +123,10 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 Instala [Inno Setup](https://jrsoftware.org/isdl.php) y ejecuta este comando desde la raíz.
 
 ```powershell
-pwsh -File installer/build.ps1 -Version 2.5.1
+pwsh -File installer/build.ps1 -Version 2.5.2
 ```
 
-El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.5.1-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.5.2-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
 
 Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Puedes incluir un instalador de WebView2 firmado por Microsoft con `-WebViewInstaller`. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 

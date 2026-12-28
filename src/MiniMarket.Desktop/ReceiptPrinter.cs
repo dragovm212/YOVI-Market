@@ -21,10 +21,23 @@ internal sealed class ReceiptPrinter
         return match;
     }
 
+    private static bool IsPos80(string roll, string printer) =>
+        roll == "80" && string.Equals(printer, "POS-80-Series", StringComparison.OrdinalIgnoreCase);
+
+    // null delegates the feed to the cutter. A number selects the fixed-feed alternative.
+    internal static int? FixedMarginMm(string roll, string printer, JsonElement job)
+    {
+        if (!IsPos80(roll, printer)) return 0;
+        if (!job.TryGetProperty("pos80MarginMm", out var margin)) return null;
+        if (margin.ValueKind != JsonValueKind.Number || !margin.TryGetInt32(out int mm) || mm is < 0 or > 20)
+            throw new InvalidOperationException("Revisa el margen de corte en Configuración.");
+        return mm;
+    }
+
     // Match the actual installed queue, including when the cashier uses the Windows default.
     internal static bool UseRaster(string mode, string roll, string printer) => mode switch
     {
-        "windows" => roll == "80" && string.Equals(printer, "POS-80-Series", StringComparison.OrdinalIgnoreCase),
+        "windows" => IsPos80(roll, printer),
         "thermal" when roll is "58" or "80" => true,
         "driver" => false,
         _ => throw new InvalidOperationException("Revisa el modo de impresión y el ancho del papel en Configuración.")
@@ -56,7 +69,8 @@ internal sealed class ReceiptPrinter
                     throw new InvalidOperationException("Falta la imagen completa del recibo. Vuelve a abrir YOVI antes de reimprimir.");
                 var pixels = bits.GetBytesFromBase64();
                 int dots = roll == "58" ? 384 : 576;
-                await Task.Run(() => Send(printer, Encode(pixels, dots, count)));
+                int? marginMm = FixedMarginMm(roll, printer, job);
+                await Task.Run(() => Send(printer, Encode(pixels, dots, count, marginMm)));
                 return;
             }
             var settings = browser.Environment.CreatePrintSettings();
@@ -83,11 +97,16 @@ internal sealed class ReceiptPrinter
     }
 
     // GS v 0. Generate the commands here from a bounded, fixed-width monochrome bitmap.
-    internal static byte[] Encode(byte[] pixels, int width, int rows)
+    internal static byte[] Encode(byte[] pixels, int width, int rows, int? marginMm = 0)
     {
         var stride = width / 8;
         if (width is not (384 or 576) || rows is < 1 or > 30000 || pixels.Length != rows * stride)
             throw new InvalidOperationException("Imagen fuera del tamaño de la ticketera.");
+        if (marginMm is < 0 or > 20)
+            throw new InvalidOperationException("Margen fuera del tamaño de la ticketera.");
+        // At 203 dpi the roll advances 8 dots per mm. White raster rows keep the
+        // extra feed independent of firmware text line spacing and preserve the barcode.
+        if (marginMm is > 0) Array.Resize(ref pixels, pixels.Length + marginMm.Value * 8 * stride);
         using var output = new MemoryStream();
         output.Write([0x1b, 0x40]);
         for (int offset = 0; offset < pixels.Length;)
@@ -98,8 +117,10 @@ internal sealed class ReceiptPrinter
             output.Write(pixels, offset, lines * stride);
             offset += lines * stride;
         }
-        // Feed three lines before the cut, even if the printer has a manual tear bar.
-        output.Write([0x1b, 0x64, 3, 0x1d, 0x56, 0]);
+        // POS-80-Series GS V 66 n advances to the blade plus n motion units before cutting.
+        // Use one cut only. Fixed feed remains available on models that ignore this form.
+        if (marginMm is null) output.Write([0x1d, 0x56, 66, 32]);
+        else output.Write([0x1b, 0x64, 3, 0x1d, 0x56, 0]);
         return output.ToArray();
     }
 
