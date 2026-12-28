@@ -224,7 +224,7 @@ async function run(){
    });
    await p.click('#refreshPrinters');
    await p.waitForSelector('#pos80MarginMm:visible');
-   assert.equal(await p.inputValue('#pos80MarginMm'),'12');
+   assert.equal(await p.inputValue('#pos80MarginMm'),'auto');
    await p.selectOption('#printerSelect','Otra');
    assert.equal(await p.isVisible('#pos80MarginMm'),false);
    await p.selectOption('#printerSelect','');

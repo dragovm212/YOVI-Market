@@ -18,17 +18,17 @@ Require(!ReceiptPrinter.UseRaster("windows","80","POS-80-Series PDF") &&
 
 var emptyJob = JsonSerializer.SerializeToElement(new {});
 var customJob = JsonSerializer.SerializeToElement(new {pos80MarginMm=16});
-Require(ReceiptPrinter.CutMarginMm("80",defaultQueue,emptyJob)==12 &&
-        ReceiptPrinter.CutMarginMm("80","pos-80-series",customJob)==16 &&
-        ReceiptPrinter.CutMarginMm("80",defaultQueue,JsonSerializer.SerializeToElement(new {pos80MarginMm=0}))==0 &&
-        ReceiptPrinter.CutMarginMm("58",defaultQueue,customJob)==0 &&
-        ReceiptPrinter.CutMarginMm("80","Otra",customJob)==0,"Margen solo en la POS-80-Series a 80 mm");
+Require(ReceiptPrinter.FixedMarginMm("80",defaultQueue,emptyJob) is null &&
+        ReceiptPrinter.FixedMarginMm("80","pos-80-series",customJob)==16 &&
+        ReceiptPrinter.FixedMarginMm("80",defaultQueue,JsonSerializer.SerializeToElement(new {pos80MarginMm=0}))==0 &&
+        ReceiptPrinter.FixedMarginMm("58",defaultQueue,customJob)==0 &&
+        ReceiptPrinter.FixedMarginMm("80","Otra",customJob)==0,"Margen solo en la POS-80-Series a 80 mm");
 
-static void CheckRaster(byte[] pixels, int width, int rows, int extraMm=0)
+static void CheckRaster(byte[] pixels, int width, int rows, int? extraMm=0)
 {
     var encoded = ReceiptPrinter.Encode(pixels,width,rows,extraMm);
     // Reconstruct all bands independently and compare the original, including its last row.
-    int expectedRows = rows + extraMm * 8;
+    int expectedRows = rows + extraMm.GetValueOrDefault() * 8;
     var received = new byte[expectedRows*(width/8)];
     using var spool = new MemoryStream();
     ReceiptPrinter.WriteAll(encoded, part =>
@@ -55,7 +55,8 @@ static void CheckRaster(byte[] pixels, int width, int rows, int extraMm=0)
     }
     Require(received.AsSpan(0,pixels.Length).SequenceEqual(pixels), "No recortar ni mover el código o número");
     Require(!received.AsSpan(pixels.Length).ContainsAnyExcept((byte)0), "El margen solo contiene filas blancas");
-    Require(line==expectedRows && bytes.AsSpan(offset).SequenceEqual(new byte[]{27,100,3,29,86,0}),
+    byte[] cut = extraMm is null ? [29,86,66,32] : [27,100,3,29,86,0];
+    Require(line==expectedRows && bytes.AsSpan(offset).SequenceEqual(cut),
         "Avance y corte solo tras la última fila");
 }
 foreach (var (dots, rows) in new[]{(384,135),(576,928),(576,2801)})
@@ -64,10 +65,10 @@ foreach (var (dots, rows) in new[]{(384,135),(576,928),(576,2801)})
     new Random(152).NextBytes(pixels);
     CheckRaster(pixels,dots,rows);
     if (dots==576)
-        foreach (int mm in new[]{4,8,12,16,20}) CheckRaster(pixels,dots,rows,mm);
+        foreach (int? mm in new int?[]{null,4,8,12,16,20}) CheckRaster(pixels,dots,rows,mm);
 }
 foreach (Action invalid in new Action[]{
-    () => ReceiptPrinter.CutMarginMm("80",defaultQueue,JsonSerializer.SerializeToElement(new {pos80MarginMm=40})),
+    () => ReceiptPrinter.FixedMarginMm("80",defaultQueue,JsonSerializer.SerializeToElement(new {pos80MarginMm=40})),
     () => ReceiptPrinter.Encode(new byte[72],576,1,-1),
     () => ReceiptPrinter.Encode(new byte[72],576,1,21),
     () => ReceiptPrinter.Encode(new byte[72*300],576,928),
@@ -91,13 +92,13 @@ foreach (var missing in new[]{"Desconectada","Microsoft Print to PDF"})
     catch (InvalidOperationException) { blocked=true; }
     Require(blocked,"No reenviar a otra impresora o PDF al cobrar");
 }
-Console.WriteLine("OK: ESC/POS 58 y 80 mm, POS-80-Series, margen de 0 a 20 mm, avance, corte y escrituras parciales");
+Console.WriteLine("OK: ESC/POS 58 y 80 mm, POS-80-Series, corte en posición de cuchilla, márgenes de 0 a 20 mm y escrituras parciales");
 if (args.SequenceEqual(new[]{"--receipts-only"})) return;
 if (args.SequenceEqual(new[]{"--check-raster"}))
 {
     var sample = JsonSerializer.Deserialize<JsonElement>(Console.ReadLine()!);
     var selected = ReceiptPrinter.SelectPrinter(sample.GetProperty("printer").GetString(),defaultQueue,[defaultQueue,"Ticketera"]);
-    int mm = ReceiptPrinter.CutMarginMm(sample.GetProperty("paper").GetString()!,selected,sample);
+    int? mm = ReceiptPrinter.FixedMarginMm(sample.GetProperty("paper").GetString()!,selected,sample);
     CheckRaster(sample.GetProperty("raster").GetBytesFromBase64(),sample.GetProperty("paper").GetString()=="58"?384:576,
         sample.GetProperty("rows").GetInt32(),mm);
     Console.WriteLine("OK: Recibo del navegador validado hasta el corte");

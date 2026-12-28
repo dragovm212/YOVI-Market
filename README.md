@@ -4,8 +4,8 @@
 
 ### Novedades de 2.5.2
 
-- **Margen de corte para POS-80-Series.** Al imprimir en 80 mm con Automático o ESC/POS, la ticketera avanza 12 mm adicionales antes de cortar para que salga el número bajo el código de barras. El ajuste conserva el tamaño de las barras.
-- Cada caja puede ajustar el avance entre 0 y 20 mm en **Configuración → Impresora de recibos → Margen adicional antes del corte**. Comprueba el resultado con **Ver e imprimir prueba**. Si sobra papel, baja un nivel. Si todavía falta parte del número, sube uno. Las demás impresoras conservan el avance anterior.
+- **Corte del recibo en POS-80-Series.** Con rollo de 80 mm y modo Automático o ESC/POS, YOVI solicita que el papel avance hasta la cuchilla antes de cortar. Conserva el código de barras y su número al final del recibo.
+- En **Configuración → Impresora de recibos → Corte del recibo** selecciona **Avanzar hasta la cuchilla** y usa **Ver e imprimir prueba**. Si la ticketera no reconoce esa orden, prueba **Avance fijo · +16 mm**. En avance fijo, cada caja puede ajustar el margen adicional entre 0 y 20 mm. Las demás impresoras conservan el avance anterior.
 
 ### Novedades de 2.5.1
 

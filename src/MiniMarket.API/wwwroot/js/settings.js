@@ -4,8 +4,8 @@
   const paperSelect = document.querySelector('#paperSelect');
   const auto = document.querySelector('#autoReceipt'), mode = document.querySelector('#receiptMode');
   const margin = document.querySelector('#pos80MarginMm');
-  margin.value = marketPreferences.get('pos80MarginMm','12');
-  if (!margin.value) margin.value = '12';
+  margin.value = marketPreferences.get('pos80MarginMm','auto');
+  if (!margin.value) margin.value = 'auto';
   margin.onchange = () => savePreference('pos80MarginMm',margin.value);
   const thermal = mode.querySelector('[value=thermal]');
   function describe() {
