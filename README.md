@@ -1,6 +1,11 @@
-# YOVI Market 2.5.0
+# YOVI Market 2.5.1
 
 [Descargar el instalador de Windows x64](https://github.com/dragovm212/YOVI-Market/releases/latest) · [Requisitos de Windows](Instalar-Requisitos-YOVI-Market.cmd)
+
+### Novedades de 2.5.1
+
+- **POS-80-Series de 80 mm.** La opción anterior «Windows · largo según el recibo» ahora se llama **Automático**. Con esa cola, incluso como predeterminada, YOVI envía directamente el recibo por ESC/POS en franjas de 24 filas y pide el corte al final. Las demás impresoras conservan la impresión de Windows. Para usar el controlador en esta misma ticketera elige **Solo Windows**.
+- **Prueba sin venta.** En Configuración → Impresora de recibos selecciona POS-80-Series, 80 mm y Automático. Selecciona Yape, pulsa **Ver e imprimir prueba** y luego **Imprimir prueba**. El P-000152 debe mostrar cuatro productos, S/ 17.90, el medio de pago y el código de barras con el número debajo. El corte físico depende del modelo. Si falla, revisa la cola antes de repetir la impresión y evita cobrar otra vez.
 
 ### Novedades de 2.5.0
 
@@ -33,7 +38,7 @@
 ### Actualizar las cajas
 
 1. En la PC principal, crea un respaldo en **Configuración → Base de datos y respaldos**. Termina los cobros y sal de YOVI Market en ambas computadoras.
-2. Instala `YOVI-Market-2.5.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
+2. Instala `YOVI-Market-2.5.1-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
 3. Abre primero la principal y comprueba el inventario y las ventas anteriores. El programa genera una copia previa a la migración junto a la base de datos. Abre la otra caja y verifica que muestre el mismo catálogo.
 4. Las versiones deben coincidir entre cajas. El instalador lleva .NET 10 y, si falta WebView2, descarga su instalador desde Microsoft. En ese caso se necesita internet.
 
@@ -74,7 +79,7 @@ Si cambia la IP de la PC principal, la caja intenta encontrarla por el nombre de
 
 Si se corta la red al cobrar, usa **Confirmar operación pendiente**. Se conserva el identificador original para evitar repetir un cobro. La PC principal debe estar disponible para confirmar ventas.
 
-En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.5.0`, adjunta `YOVI-Market-2.5.0-Setup.exe` y genera el archivo con el argumento `-Version 2.5.0`.
+En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.5.1`, adjunta `YOVI-Market-2.5.1-Setup.exe` y genera el archivo con el argumento `-Version 2.5.1`.
 
 ## Desarrollo
 
@@ -113,10 +118,10 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 Instala [Inno Setup](https://jrsoftware.org/isdl.php) y ejecuta este comando desde la raíz.
 
 ```powershell
-pwsh -File installer/build.ps1 -Version 2.5.0
+pwsh -File installer/build.ps1 -Version 2.5.1
 ```
 
-El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.5.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.5.1-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
 
 Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Puedes incluir un instalador de WebView2 firmado por Microsoft con `-WebViewInstaller`. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 

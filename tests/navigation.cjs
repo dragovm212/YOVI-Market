@@ -1,6 +1,6 @@
 // Isolated browser smoke test. Run after building the API, with playwright-core on NODE_PATH.
 const assert=require('node:assert/strict'), fs=require('node:fs'),path=require('node:path');
-const {spawn}=require('node:child_process'),{randomUUID}=require('node:crypto');
+const {spawn,spawnSync}=require('node:child_process'),{randomUUID}=require('node:crypto');
 const {chromium}=require('playwright-core');
 const api=path.resolve(process.argv[2]), root=path.resolve(__dirname,'..');
 const folder=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'yovi-ui-'));
@@ -8,6 +8,16 @@ const baseURL='http://127.0.0.1:'+(31500+Math.floor(Math.random()*12000));
 const server=spawn('dotnet',[api,'--urls',baseURL],{cwd:path.join(root,'src/MiniMarket.API'),
   windowsHide:true,stdio:'ignore',env:{...process.env,YOVI_GEMINI_API_KEY:'',StorageSettingsFile:path.join(folder,'settings.json'),
     ConnectionStrings__MiniMarket:'Data Source='+path.join(folder,'test.db')}});
+function verifySpool(sample){
+ const executable=process.env.YOVI_TEST_SPOOL;
+ if(!executable)return;
+ const result=spawnSync('dotnet',[executable,'--check-raster'],{
+   input:JSON.stringify(sample)+'\n',encoding:'utf8',windowsHide:true,timeout:30000
+ });
+ assert.equal(result.status,0,result.stderr||result.error?.message);
+ assert.match(result.stdout,/validado hasta el corte/);
+ console.log('UI PASS ESC/POS de navegador a cola simulada',sample.paper,sample.rows);
+}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function run(){
  for(let i=0;i<100;i++){
@@ -148,7 +158,8 @@ async function run(){
    await p.evaluate(()=>{
      window.jobs=[];
      window.print=()=>{throw Error('Se abrió el selector de impresión')};
-     marketPreferences.set('printer','Caja simulada');
+     marketPreferences.set('printer','POS-80-Series');
+     marketPreferences.set('receiptMode','windows');
      marketDevices.desktop=true;
      marketDevices.request=async(type,data)=>{
        jobs.push({type,...data});
@@ -158,7 +169,11 @@ async function run(){
    });
    await p.click('#retrySale');await p.waitForFunction(()=>window.jobs.length>0);
    const jobs=await p.evaluate(()=>window.jobs);
-   assert.equal(jobs.length,1);assert.equal(jobs[0].printer,'Caja simulada');assert.equal(jobs[0].paper,'80');
+   assert.equal(jobs.length,1);assert.equal(jobs[0].printer,'POS-80-Series');
+   assert.equal(jobs[0].mode,'windows');
+   assert.equal(Buffer.from(jobs[0].raster,'base64').length,jobs[0].rows*72);
+   verifySpool(jobs[0]);
+   assert.equal(jobs[0].paper,'80');
    assert.ok(jobs[0].height>50&&jobs[0].height<155);
    assert.equal(await p.locator('#rollView[open]').count(),0);
    const pdf=(await p.pdf({preferCSSPageSize:true,displayHeaderFooter:false})).toString('latin1');
@@ -210,7 +225,8 @@ async function run(){
      marketDevices.request=async(type,data)=>{
        if(type==='receipt.print'){
          const bytes=atob(data.raster);
-         thermal.push([data.paper,bytes.length,data.height]);
+         thermal.push([data.paper,bytes.length,data.height,data.rows,data.mode,data.printer]);
+         window.lastTicket=data;
          const canvas=document.createElement('canvas'),w=data.paper==='58'?384:576;
          canvas.width=w;canvas.height=bytes.length*8/w;
          const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(w,canvas.height);
@@ -231,13 +247,29 @@ async function run(){
      };
    });
    for(const mm of ['58','80']){
-     await p.evaluate(mm=>document.documentElement.dataset.paper=mm,mm);
+     await p.evaluate(mm=>{
+       document.documentElement.dataset.paper=mm;
+       if(mm==='80'){
+         marketPreferences.set('receiptMode','windows');
+         marketPreferences.set('printer','');
+       }
+     },mm);
      await p.selectOption('#samplePayment',mm==='80'?'Yape':'cash');
      await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
+     if(mm==='80'){
+       assert.match(await p.innerText('#rollView'),/P-000152/);
+       assert.equal(await p.locator('#rollView .slipLines .slipGrid').count(),4);
+       assert.match(await p.innerText('#rollView .slipTotal'),/17\.90/);
+     }
      await shot('test'+mm);
      await p.click('#printReceipt');
      await p.waitForFunction(()=>!document.querySelector('#rollView').open||!document.querySelector('#printWarning').hidden);
      if(await p.isVisible('#printWarning'))throw Error('No se pudo componer ESC/POS: '+await p.innerText('#printWarning'));
+     const sample=await p.evaluate(()=>window.lastTicket);
+     const bits=Buffer.from(sample.raster,'base64'), stride=mm==='80'?72:48;
+     assert.equal(bits.length,sample.rows*stride);
+     assert.ok(bits.subarray(-stride*125).filter(b=>b!==0).length>400,'Falta el pie del recibo');
+     verifySpool(sample);
    }
    if(process.env.YOVI_TEST_PREVIEWS){
      const proof=await p.evaluate(()=>window.proof);
@@ -245,6 +277,8 @@ async function run(){
    }
    const tickets=await p.evaluate(()=>thermal);
    assert.equal(tickets.length,2);
+   assert.deepEqual(tickets[0].slice(4),['thermal','Ticketera']);
+   assert.deepEqual(tickets[1].slice(4),['windows','']);
    assert.ok(await p.evaluate(()=>window.logoPrinted>250),'Falta el logo de pago en la ticketera');
    assert.ok(tickets[0][1]>10000&&tickets[0][1]%48===0&&tickets[1][1]>10000&&tickets[1][1]%72===0);
    console.log('UI PASS ESC/POS 58 y 80 mm',JSON.stringify(tickets));
@@ -256,7 +290,38 @@ async function run(){
    const longPdf=(await p.pdf({preferCSSPageSize:true,displayHeaderFooter:false})).toString('latin1');
    const pages=longPdf.match(/\/MediaBox\s*\[[^\]]+\]/g);
    assert.equal(pages.length,1);assert.ok(Number(pages[0].match(/[\d.]+/g)[3])*25.4/72>200);
+   await p.click('#printReceipt');
+   await p.waitForFunction(()=>!document.querySelector('#rollView').open);
+   const longTicket=await p.evaluate(()=>window.lastTicket);
+   assert.ok(longTicket.rows>tickets[1][3]);
+   verifySpool(longTicket);
    console.log('UI PASS 30 productos en un solo recibo',pages[0]);
+   // A truncated bitmap cannot reach the device. Keep the preview for recovery.
+   await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
+   await p.evaluate(()=>{
+     const proto=CanvasRenderingContext2D.prototype;
+     const original=proto.getImageData;
+     proto.getImageData=function(...args){
+       const pixels=original.apply(this,args);
+       if(pixels.width===576)pixels.data.fill(255,576*4*285);
+       return pixels;
+     };
+     window.restoreCanvas=()=>{proto.getImageData=original};
+   });
+   await p.click('#printReceipt');
+   await p.waitForSelector('#printWarning:not([hidden])');
+   assert.match(await p.innerText('#printWarning'),/incompleto/);
+   assert.equal(await p.evaluate(()=>thermal.length),3);
+   await p.evaluate(()=>{
+     restoreCanvas();
+     marketPreferences.set('receiptMode','driver');
+     marketPreferences.set('printer','POS-80-Series');
+     marketDevices.request=async(type,data)=>{window.manual=data;return {submitted:true}};
+   });
+   await p.click('#printReceipt');
+   await p.waitForFunction(()=>!document.querySelector('#rollView').open);
+   assert.equal(await p.evaluate(()=>manual.mode==='driver' && !manual.raster),true);
+   console.log('UI PASS recorte detectado sin enviar y controlador manual');
    assert.deepEqual(errors,[]);
    console.log('UI PASS permisos, navegación, conversación y diseño adaptable');
  }finally{await browser.close()}

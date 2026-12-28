@@ -6,11 +6,64 @@ using System.Text.Json;
 using MiniMarket.API;
 using MiniMarket.Desktop;
 
-var narrow = ReceiptPrinter.Encode(new byte[48 * 135],384);
-var wide = ReceiptPrinter.Encode(new byte[72 * 80],576);
-Require(narrow.Length == 2+16+48*135+4 && narrow[6]==48 && narrow[8]==128 && narrow[^4]==0x1d && narrow[^3]==0x56,
-    "ESC/POS de 58 mm por bloques sin relleno de hoja");
-Require(wide.Length == 2+8+72*80+4 && wide[6]==72 && wide[8]==80, "ESC/POS 80 mm");
+var defaultQueue = ReceiptPrinter.SelectPrinter("", "POS-80-Series", ["EPSON TM-T20II Receipt", "POS-80-Series"]);
+Require(ReceiptPrinter.UseRaster("windows","80",defaultQueue) &&
+        ReceiptPrinter.UseRaster("windows","80","pos-80-series"), "POS-80-Series predeterminada o elegida");
+Require(!ReceiptPrinter.UseRaster("windows","80","POS-80-Series PDF") &&
+        !ReceiptPrinter.UseRaster("windows","80","EPSON TM-T20II Receipt") &&
+        !ReceiptPrinter.UseRaster("windows","58",defaultQueue) &&
+        !ReceiptPrinter.UseRaster("windows","sheet",defaultQueue) &&
+        !ReceiptPrinter.UseRaster("driver","80",defaultQueue) &&
+        ReceiptPrinter.UseRaster("thermal","58","Ticketera"), "No cambiar otras colas, formatos ni el controlador manual");
+
+static void CheckRaster(byte[] pixels, int width, int rows)
+{
+    var encoded = ReceiptPrinter.Encode(pixels,width,rows);
+    using var spool = new MemoryStream();
+    ReceiptPrinter.WriteAll(encoded, part =>
+    {
+        Require(part.Length <= 4096, "Escritura acotada");
+        int accepted = Math.Min(739,part.Length);
+        spool.Write(part,0,accepted);
+        return accepted;
+    });
+    var bytes = spool.ToArray();
+    Require(bytes.SequenceEqual(encoded), "Continuar tras una escritura parcial sin perder ni duplicar datos");
+    Require(bytes[0]==27 && bytes[1]==64, "Inicializar una sola vez");
+    int offset=2, line=0;
+    while (line < rows)
+    {
+        int count = bytes[offset+6];
+        Require(count is > 0 and <= 24 &&
+            bytes.AsSpan(offset,8).SequenceEqual(new byte[]{29,118,48,0,(byte)(width/8),0,(byte)count,0}), "Banda ESC/POS válida");
+        offset += 8;
+        int size = count*(width/8);
+        Require(bytes.AsSpan(offset,size).SequenceEqual(pixels.AsSpan(line*(width/8),size)), "Los píxeles llegan en orden");
+        offset += size;
+        line += count;
+    }
+    Require(line==rows && bytes.AsSpan(offset).SequenceEqual(new byte[]{27,100,3,29,86,0}),
+        "Avance y corte solo tras la última fila");
+}
+foreach (var (dots, rows) in new[]{(384,135),(576,928),(576,2801)})
+{
+    var pixels = new byte[dots/8*rows];
+    new Random(152).NextBytes(pixels);
+    CheckRaster(pixels,dots,rows);
+}
+foreach (Action invalid in new Action[]{
+    () => ReceiptPrinter.Encode(new byte[72*300],576,928),
+    () => ReceiptPrinter.Encode(new byte[72],576,30001),
+    () => ReceiptPrinter.Encode(new byte[48],380,1),
+    () => ReceiptPrinter.WriteAll(new byte[9000], _=>0),
+    () => ReceiptPrinter.WriteAll(new byte[100], _=>101),
+    () => ReceiptPrinter.WriteAll(new byte[100], _=>-1)
+})
+{
+    bool rejected=false;
+    try { invalid(); } catch(InvalidOperationException) { rejected=true; }
+    Require(rejected,"Rechazar imágenes truncadas o escrituras inválidas");
+}
 Require(ReceiptPrinter.SelectPrinter("Ticket", "Default", ["Default","Ticket"])=="Ticket","Ticketera configurada");
 Require(ReceiptPrinter.SelectPrinter("", "Default", ["Default","Ticket"])=="Default","Impresora predeterminada");
 foreach (var missing in new[]{"Desconectada","Microsoft Print to PDF"})
@@ -19,6 +72,16 @@ foreach (var missing in new[]{"Desconectada","Microsoft Print to PDF"})
     try { ReceiptPrinter.SelectPrinter(missing, "Default", ["Default","Microsoft Print to PDF"]); }
     catch (InvalidOperationException) { blocked=true; }
     Require(blocked,"No reenviar a otra impresora o PDF al cobrar");
+}
+Console.WriteLine("OK: ESC/POS 58 y 80 mm, POS-80-Series, avance, corte y escrituras parciales");
+if (args.SequenceEqual(new[]{"--receipts-only"})) return;
+if (args.SequenceEqual(new[]{"--check-raster"}))
+{
+    var sample = JsonSerializer.Deserialize<JsonElement>(Console.ReadLine()!);
+    CheckRaster(sample.GetProperty("raster").GetBytesFromBase64(),sample.GetProperty("paper").GetString()=="58"?384:576,
+        sample.GetProperty("rows").GetInt32());
+    Console.WriteLine("OK: Recibo del navegador validado hasta el corte");
+    return;
 }
 const string session = "test-only-session";
 var folder = Path.Combine(Path.GetTempPath(), "minimarket-lan-" + Guid.NewGuid().ToString("N"));
