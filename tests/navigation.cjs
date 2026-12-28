@@ -220,6 +220,12 @@ async function run(){
          }
          ctx.putImageData(pixels,0,0);
          window.proof=canvas.toDataURL().split(',')[1];
+         const mark=document.querySelector('#printCopy .walletLogo');
+         if(mark){
+           const rect=mark.getBoundingClientRect(), slip=document.querySelector('#printCopy .slip').getBoundingClientRect(), k=w/slip.width;
+           const stamp=ctx.getImageData((rect.x-slip.x)*k,(rect.y-slip.y)*k,rect.width*k,rect.height*k);
+           window.logoPrinted=stamp.data.filter((value,index)=>index%4===0&&value===0).length;
+         }
        }
        return {submitted:true};
      };
@@ -239,6 +245,7 @@ async function run(){
    }
    const tickets=await p.evaluate(()=>thermal);
    assert.equal(tickets.length,2);
+   assert.ok(await p.evaluate(()=>window.logoPrinted>250),'Falta el logo de pago en la ticketera');
    assert.ok(tickets[0][1]>10000&&tickets[0][1]%48===0&&tickets[1][1]>10000&&tickets[1][1]%72===0);
    console.log('UI PASS ESC/POS 58 y 80 mm',JSON.stringify(tickets));
    await p.evaluate(()=>{

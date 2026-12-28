@@ -69,7 +69,8 @@ async function rasterize(original,format){
     copy.querySelector('img').src=inline.toDataURL();
   }
   const rules=Array.from(document.styleSheets).find(sheet=>sheet.href?.endsWith('/css/slip.css'));
-  const styles=[...rules.cssRules].filter(r=>r.selectorText?.includes('.slip')&&!r.selectorText.includes('#rollView')).map(r=>r.cssText).join(' ');
+  const styles=[...rules.cssRules].filter(r=>r.selectorText && !r.selectorText.includes('#rollView') &&
+    (r.selectorText.includes('.slip') || r.selectorText.includes('.walletLogo'))).map(r=>r.cssText).join(' ');
   const clone=new XMLSerializer().serializeToString(copy);
   const xml='<svg xmlns="http://www.w3.org/2000/svg" width="'+dots+'" height="'+rows+'" viewBox="0 0 '+rect.width+' '+rows/scale+'">'+
     '<foreignObject width="100%" height="100%"><html xmlns="http://www.w3.org/1999/xhtml" data-paper="'+format+'"><head><style>'+
