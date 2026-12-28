@@ -137,3 +137,10 @@ body.general-page main h1{font:700 clamp(25px,2.15vw,34px)/1.2 'Segoe UI',sans-s
  #app-header #moduleLinks{right:8px;width:min(346px,calc(100vw - 16px))}
  #app-header .marketTools{grid-row:1;grid-column:3}
 }
+
+#pos #saleError[data-success=true]{color:var(--bar-on);font-variant-numeric:tabular-nums}
+.settings-page #general label:has(#autoReceipt),.settings-page #general #startSummary,.settings-page #gemini label:has(#dailyGemini){
+ display:flex;align-items:center;justify-content:flex-start;gap:10px;line-height:1.4;font-size:15px;cursor:pointer;margin-block:8px}
+.settings-page .settings-card :is(#autoReceipt,#dailyGemini,#onEntry){flex:none;width:17px;height:17px;margin:0;padding:0;accent-color:#008356}
+#app-header #openingTip{margin:8px 0;line-height:1.5}
+#app-header #alertBell{margin-right:6px}

@@ -107,7 +107,7 @@
  if(pos){
    let opening=true;
    try{opening=sessionStorage.getItem('yovi.shown')!==account;sessionStorage.setItem('yovi.shown',account)}catch{}
-   if(opening&&optedIn()&&!$('retrySale')?.matches(':not([hidden])')&&!document.querySelector('dialog[open]'))show(true,true);
+   if(opening&&optedIn()&&$('retrySale')?.hidden&&!document.querySelector('dialog[open]')&&!$('scanInput')?.value)show(true,true);
  }
  refresh();
  setInterval(()=>{if(!document.hidden)refresh()},60000);

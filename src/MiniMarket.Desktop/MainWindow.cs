@@ -141,8 +141,11 @@ internal sealed class MainWindow : Form
                     Reply(id, await updates.CheckAsync(true));
                     break;
                 case "receipt.print":
-                    if (new Uri(source).AbsolutePath is not ("/pos.html" or "/sales.html" or "/settings.html") ||
-                        view.CoreWebView2.Source != source || json.Length > 3_000_000) return;
+                    var origin = new Uri(source).AbsolutePath;
+                    if (origin is not ("/pos.html" or "/sales.html" or "/settings.html") ||
+                        !IsLocal(view.CoreWebView2.Source) || new Uri(view.CoreWebView2.Source).AbsolutePath != origin ||
+                        json.Length > 3_000_000)
+                        throw new InvalidOperationException("Vuelve a abrir el recibo antes de imprimir.");
                     await receiptPrinter.PrintAsync(view.CoreWebView2, request);
                     Reply(id, new { submitted = true });
                     break;

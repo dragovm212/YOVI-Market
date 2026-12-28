@@ -169,9 +169,9 @@ También puedes pasar `-LegacyDatabase "C:\Ruta\respaldo-anterior.db"` con una c
 - Historial de ventas: consulta de ventas recientes y reimpresión de recibo interno.
 - Gastos: registro y consulta por periodo.
 - Reportes: resumen de ventas y gastos en la API y exportación a Excel de ventas, gastos e inventario.
-- Dispositivos: consulta en Windows del estado de las impresoras instaladas; el recibo se imprime mediante el diálogo de impresión del navegador.
+- **Dispositivos.** Consulta del estado de las impresoras de Windows, impresión directa de recibos y vista previa opcional.
 
-Los recibos son internos y el sistema aún no se conecta con SUNAT. En Configuración puedes probar el lector USB, consultar las impresoras instaladas en Windows y elegir un recibo de 58 mm, de 80 mm o para hoja. En el cuadro de impresión debes confirmar el dispositivo y el papel compatible con su controlador. El resumen estima la utilidad neta restando de los ingresos el costo de los productos vendidos y los gastos registrados.
+Los recibos son internos y el sistema aún no se conecta con SUNAT. En Configuración puedes probar el lector USB, consultar las impresoras instaladas en Windows y elegir un recibo de 58 mm, de 80 mm o para hoja. Selecciona una impresora física y el tamaño compatible con su controlador. En la versión web se sigue usando el cuadro de impresión del navegador. El resumen estima la utilidad neta restando de los ingresos el costo de los productos vendidos y los gastos registrados.
 
 En **Configuración → Base de datos y respaldos**, usa el selector de Windows para elegir las tres carpetas. El sistema comprueba que existan, sean escribibles y dispongan de espacio. Para la base activa usa una carpeta local. Las carpetas sincronizadas y de red se pueden usar para copias.
 

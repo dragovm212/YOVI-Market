@@ -168,6 +168,7 @@ async function run(){
    const dims=boxes[0].match(/[\d.]+/g).map(n=>Number(n)*25.4/72);
    assert.ok(Math.abs(dims[2]-80)<1&&Math.abs(dims[3]-jobs[0].height)<1);
    await p.evaluate(()=>window.completePrint());
+   await p.waitForFunction(()=>document.querySelector('#saleError').textContent.includes('Recibo enviado'));
    await p.waitForSelector('#shiftButton:enabled');
    assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
    const history=await (await context.request.get('/api/sales/history')).json();
@@ -207,22 +208,48 @@ async function run(){
      marketPreferences.set('printer','Ticketera');
      window.thermal=[];
      marketDevices.request=async(type,data)=>{
-       if(type==='receipt.print')thermal.push([data.paper,atob(data.raster).length,data.height]);
+       if(type==='receipt.print'){
+         const bytes=atob(data.raster);
+         thermal.push([data.paper,bytes.length,data.height]);
+         const canvas=document.createElement('canvas'),w=data.paper==='58'?384:576;
+         canvas.width=w;canvas.height=bytes.length*8/w;
+         const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(w,canvas.height);
+         for(let i=0;i<bytes.length*8;i++){
+           const black=bytes.charCodeAt(i>>3)&(128>>(i&7));
+           pixels.data.fill(black?0:255,i*4,i*4+3);pixels.data[i*4+3]=255;
+         }
+         ctx.putImageData(pixels,0,0);
+         window.proof=canvas.toDataURL().split(',')[1];
+       }
        return {submitted:true};
      };
    });
    for(const mm of ['58','80']){
      await p.evaluate(mm=>document.documentElement.dataset.paper=mm,mm);
+     await p.selectOption('#samplePayment',mm==='80'?'Yape':'cash');
      await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
      await shot('test'+mm);
      await p.click('#printReceipt');
      await p.waitForFunction(()=>!document.querySelector('#rollView').open||!document.querySelector('#printWarning').hidden);
      if(await p.isVisible('#printWarning'))throw Error('No se pudo componer ESC/POS: '+await p.innerText('#printWarning'));
    }
+   if(process.env.YOVI_TEST_PREVIEWS){
+     const proof=await p.evaluate(()=>window.proof);
+     for(let i=0;i<proof.length;i+=3600)console.log('UI_roll_'+proof.slice(i,i+3600)+'!');
+   }
    const tickets=await p.evaluate(()=>thermal);
    assert.equal(tickets.length,2);
    assert.ok(tickets[0][1]>10000&&tickets[0][1]%48===0&&tickets[1][1]>10000&&tickets[1][1]%72===0);
    console.log('UI PASS ESC/POS 58 y 80 mm',JSON.stringify(tickets));
+   await p.evaluate(()=>{
+     document.documentElement.dataset.paper='80';
+     showReceipt({id:25,number:'P-01-TEST',createdAtUtc:new Date().toISOString(),paymentMethod:1,cash:30,
+       total:30,subtotal:30,change:0,items:Array.from({length:30},(_,i)=>({productName:'Producto '+i,quantity:1,unitPrice:1,lineTotal:1}))},{sample:true});
+   });
+   const longPdf=(await p.pdf({preferCSSPageSize:true,displayHeaderFooter:false})).toString('latin1');
+   const pages=longPdf.match(/\/MediaBox\s*\[[^\]]+\]/g);
+   assert.equal(pages.length,1);assert.ok(Number(pages[0].match(/[\d.]+/g)[3])*25.4/72>200);
+   console.log('UI PASS 30 productos en un solo recibo',pages[0]);
    assert.deepEqual(errors,[]);
    console.log('UI PASS permisos, navegación, conversación y diseño adaptable');
  }finally{await browser.close()}

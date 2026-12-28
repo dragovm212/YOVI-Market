@@ -192,6 +192,7 @@ window.finishReceipt=async sale=>{
     return;
   }
   clean();
+  return true;
 };
 
 })();
