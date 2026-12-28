@@ -43,21 +43,89 @@ function measureSlip(){
   page.textContent=width==='sheet'?'@page { size:auto; margin:10mm }':
     '@page { size: '+roll+'mm '+height+'mm; margin:0 }';
   $('rollSize').textContent=width==='sheet'?'Hoja':roll+' × '+height+' mm';
+  return height;
+}
+let printing=false;
+const mode=()=>marketPreferences.get('receiptMode','windows');
+const direct=()=>window.marketDevices?.desktop && mode()!=='dialog';
+const warning=text=>{ $('printWarning').textContent=text; $('printWarning').hidden=!text; };
+function clean(){
+  paper.replaceChildren(); scroll.replaceChildren(); page.textContent='';
+  delete document.documentElement.dataset.printReceipt;
+  $('scanInput')?.focus();
+}
+// Reuse the measured receipt (including the logo, payment mark and barcode), not the window.
+async function rasterize(original,format){
+  const dots=format==='58'?384:576;
+  const rect=original.getBoundingClientRect(), scale=dots/rect.width;
+  const rows=Math.ceil(rect.height*scale)+2;
+  if(rows>30000)throw Error('Recibo demasiado largo para ESC/POS. Usa el modo Windows.');
+  const copy=original.cloneNode(true);
+  const logo=original.querySelector('img');
+  if(logo){
+    const inline=document.createElement('canvas');
+    inline.width=240;inline.height=192;
+    if(logo.naturalWidth)inline.getContext('2d').drawImage(logo,0,0,240,192);
+    copy.querySelector('img').src=inline.toDataURL();
+  }
+  const rules=Array.from(document.styleSheets).find(sheet=>sheet.href?.endsWith('/css/slip.css'));
+  const styles=[...rules.cssRules].filter(r=>r.selectorText?.includes('.slip')&&!r.selectorText.includes('#rollView')).map(r=>r.cssText).join(' ');
+  const clone=new XMLSerializer().serializeToString(copy);
+  const xml='<svg xmlns="http://www.w3.org/2000/svg" width="'+dots+'" height="'+rows+'" viewBox="0 0 '+rect.width+' '+rows/scale+'">'+
+    '<foreignObject width="100%" height="100%"><html xmlns="http://www.w3.org/1999/xhtml" data-paper="'+format+'"><head><style>'+
+    'html,body{margin:0;padding:0;--slip-width:'+format+'mm}'+styles+'</style></head><body>'+clone+'</body></html></foreignObject></svg>';
+  const image=new Image();
+  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=dots; canvas.height=rows;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='white';ctx.fillRect(0,0,dots,rows);
+  ctx.drawImage(image,0,0);
+  const data=ctx.getImageData(0,0,dots,rows).data, packed=new Uint8Array(dots*rows/8);
+  let dark=0;
+  for(let i=0;i<data.length;i+=4){
+    if((data[i]*3+data[i+1]*6+data[i+2])<1650){
+      packed[i>>5]|=128>>((i>>2)&7);dark++;
+    }
+  }
+  if(dark<500)throw Error('No se pudo preparar la imagen de la ticketera.');
+  let out='';
+  for(let i=0;i<packed.length;i+=8192)out+=String.fromCharCode(...packed.subarray(i,i+8192));
+  return btoa(out);
+}
+async function submit(){
+  if(printing)throw Error('Hay otro recibo en impresión.');
+  printing=true;
+  $('closeReceipt').disabled=$('printReceipt').disabled=true;
+  try{
+    await document.fonts.ready;
+    const logo=paper.querySelector('img');
+    if(logo)await logo.decode().catch(()=>{});
+    const height=measureSlip();
+    if(!direct()){window.print();return}
+    if($('printerIndicator')?.dataset.state==='error')throw Error('Revisa la impresora y el papel.');
+    const job={printer:marketPreferences.get('printer',''),paper:document.documentElement.dataset.paper,height};
+    if(mode()==='thermal' && job.paper!=='sheet'){
+      if(!job.printer)throw Error('Selecciona la ticketera por nombre en Configuración.');
+      job.raster=await rasterize(paper.firstElementChild,job.paper);
+    }
+    document.documentElement.dataset.printReceipt='active';
+    await marketDevices.request('receipt.print',job,45000);
+  }finally{
+    printing=false;
+    delete document.documentElement.dataset.printReceipt;
+    $('closeReceipt').disabled=$('printReceipt').disabled=false;
+  }
 }
 $('closeReceipt').onclick=()=>slipPreview.close();
 $('printReceipt').onclick=async()=>{
-  const logo=paper.querySelector('img');
-  if(logo)await logo.decode().catch(()=>{});
-  if(!slipPreview.open)return;
-  measureSlip();
-  window.print();
+  warning('');
+  try{await submit();if(direct())slipPreview.close()}
+  catch(e){warning(e.message+' Comprueba la cola antes de reimprimir.')}
 };
-slipPreview.onclose=()=>{
-  paper.replaceChildren();
-  scroll.replaceChildren();
-  page.textContent='';
-  $('scanInput')?.focus();
-};
+slipPreview.oncancel=e=>{if(printing)e.preventDefault()};
+slipPreview.onclose=clean;
 window.addEventListener('beforeprint',()=>{if(slipPreview.open)measureSlip()});
 const pair=(a,b)=>'<div class="slipPair"><span>'+a+'</span><b>'+b+'</b></div>';
 function paymentBlock(s){
@@ -76,7 +144,7 @@ function paymentBlock(s){
   if(s.paymentMethod===5)html+=pair('Fiado · '+esc(s.customer),money(s.total))+'Saldo al emitir el recibo';
   return html;
 }
-window.showReceipt=(s,{sample=false}={})=>{
+function render(s,sample=false){
   const code=(sample?'P-':'V-')+String(s.id).padStart(6,'0');
   const parts=s.number.split('-');
   const station=parts.length>=3?parts[1]:'LOCAL';
@@ -100,10 +168,30 @@ window.showReceipt=(s,{sample=false}={})=>{
   </article>`;
   $('receiptTitle').textContent=sample?'Prueba de impresión':'Recibo de venta';
   $('printReceipt').textContent=sample?'Imprimir prueba':'Imprimir';
-  scroll.innerHTML=slip;
-  paper.replaceChildren(scroll.firstElementChild.cloneNode(true));
+  paper.innerHTML=slip;
+  warning('');
+}
+function preview(){
+  scroll.replaceChildren(paper.firstElementChild.cloneNode(true));
   slipPreview.showModal();
   scroll.scrollTop=0;
   measureSlip();
+}
+window.showReceipt=(s,{sample=false}={})=>{
+  if(printing || slipPreview.open)return;
+  render(s,sample);
+  preview();
 };
+window.finishReceipt=async sale=>{
+  if(!direct()||marketPreferences.get('autoReceipt','1')!=='1')return showReceipt(sale);
+  render(sale);
+  try { await submit(); }
+  catch(e){
+    preview();
+    warning('Venta guardada. '+e.message+' Revisa la cola. También puedes reimprimir desde Ventas.');
+    return;
+  }
+  clean();
+};
+
 })();

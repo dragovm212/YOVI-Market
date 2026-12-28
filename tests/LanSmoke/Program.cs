@@ -6,6 +6,20 @@ using System.Text.Json;
 using MiniMarket.API;
 using MiniMarket.Desktop;
 
+var narrow = ReceiptPrinter.Encode(new byte[48 * 135],384);
+var wide = ReceiptPrinter.Encode(new byte[72 * 80],576);
+Require(narrow.Length == 2+16+48*135+4 && narrow[6]==48 && narrow[8]==128 && narrow[^4]==0x1d && narrow[^3]==0x56,
+    "ESC/POS de 58 mm por bloques sin relleno de hoja");
+Require(wide.Length == 2+8+72*80+4 && wide[6]==72 && wide[8]==80, "ESC/POS 80 mm");
+Require(ReceiptPrinter.SelectPrinter("Ticket", "Default", ["Default","Ticket"])=="Ticket","Ticketera configurada");
+Require(ReceiptPrinter.SelectPrinter("", "Default", ["Default","Ticket"])=="Default","Impresora predeterminada");
+foreach (var missing in new[]{"Desconectada","Microsoft Print to PDF"})
+{
+    bool blocked = false;
+    try { ReceiptPrinter.SelectPrinter(missing, "Default", ["Default","Microsoft Print to PDF"]); }
+    catch (InvalidOperationException) { blocked=true; }
+    Require(blocked,"No reenviar a otra impresora o PDF al cobrar");
+}
 const string session = "test-only-session";
 var folder = Path.Combine(Path.GetTempPath(), "minimarket-lan-" + Guid.NewGuid().ToString("N"));
 var primaryFolder = Directory.CreateDirectory(Path.Combine(folder, "primary")).FullName;
@@ -109,6 +123,8 @@ Require((await admin.GetFromJsonAsync<JsonElement>("/api/products")).GetArrayLen
 var contextReply = await admin.PostAsJsonAsync("/api/insights/context", new { query="¿Cuántas unidades de Agua necesito reponer?", lead=3 });
 Require(contextReply.IsSuccessStatusCode, "Preparar consulta desde la tienda");
 var snapshot = (await contextReply.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("snapshot").GetString();
+var advice = await admin.PostAsJsonAsync("/api/alerts/advice", new { consent=true });
+Require(advice.IsSuccessStatusCode, "Gemini simulado para inicio del turno");
 var answer = await admin.PostAsJsonAsync("/api/insights/chat", new { snapshot, consent=true });
 Require(answer.IsSuccessStatusCode && (await answer.Content.ReadAsStringAsync()).Contains("reponer"),"Análisis simulado");
 Require((await admin.PostAsJsonAsync("/api/gemini/key", new { remove=true })).IsSuccessStatusCode && vault.Read() == null, "Quitar clave");
@@ -162,6 +178,9 @@ using var proxySale = await local.PostAsync("/api/sales", JsonBody(new
     amountReceived = 10
 }));
 Require(proxySale.StatusCode == HttpStatusCode.Created, "Venta enviada a través de la caja");
+var brief = await local.GetFromJsonAsync<JsonElement>("/api/alerts");
+Require(brief.GetProperty("items").GetArrayLength() == 2 && brief.GetProperty("fast").GetProperty("tickets").GetInt32()==1,
+    "Avisos de agotados y rotación por red");
 var filtered = await local.GetFromJsonAsync<JsonElement>("/api/sales/history?q=Pan&payment=cash&station=" + register.Options.Station);
 Require(filtered.GetProperty("valid").GetInt32() == 1 && filtered.GetProperty("amount").GetDecimal() == 5m,
     "Historial filtrado desde una caja emparejada");

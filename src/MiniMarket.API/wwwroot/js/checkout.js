@@ -329,14 +329,20 @@ async function sendSale() {
     saveCart();
     saveLocal('pending', null);
     pending = null;
-    try { showReceipt(sale); message(''); }
-    catch { message('Venta registrada. Abre el recibo desde Ventas.'); }
+    try {
+      message('');
+      $('chargeButton').textContent = 'Venta guardada…';
+      await finishReceipt(sale);
+    } catch (e) {
+      message('Venta guardada. '+e.message+' Para reimprimir, entra en Ventas. No vuelvas a cobrar.');
+    }
+    window.dispatchEvent(new Event('yovi:sold'));
     try { saveLocal('counts', counts); } catch { /* El conteo local de favoritos es opcional. */ }
   } catch (error) {
     message(error.message);
   } finally {
     sending = false;
-    $('chargeButton').textContent = 'Cobrar y guardar venta';
+    $('chargeButton').textContent = 'Cobrar';
     renderCart();
     await refresh();
   }

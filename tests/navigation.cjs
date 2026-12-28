@@ -48,16 +48,27 @@ async function run(){
      const data=(await p.screenshot({type:'jpeg',quality:68})).toString('base64');
      for(let i=0;i<data.length;i+=3600)console.log('UI_'+name+'_'+data.slice(i,i+3600)+'!');
    }
+   let automatic=0;
+   await p.route('**/api/alerts/advice',r=>{
+     automatic++;assert.equal(r.request().postDataJSON().consent,true);
+     return r.fulfill({json:{advice:'Revisa las croquetas antes de pedir.'}});
+   });
    await p.goto('/pos.html');await p.waitForSelector('#navigation a');
    await p.evaluate(()=>marketAppearance.setMode('dark'));
    assert.equal(await p.locator('#more').count(),0);
+   await p.waitForSelector('#storeAlerts .noticeLine');
+   assert.match(await p.innerText('#alertList'),/Croquetas/);
+   assert.equal(automatic,0);await shot('opening');await p.click('#closeAlerts');
    await p.click('#changeKey'); await p.click('#cancelKey');
    const targets=await p.locator('#navigation a').evaluateAll(els=>els.map(e=>e.dataset.module));
-   assert.equal(targets.length,14);
-   for(const name of targets){
-     await p.locator('#navigation a[data-module="'+name+'"]').click();
-     await p.waitForSelector('#navigation a[aria-current][data-module="'+name+'"]');
-     assert.equal(await p.locator('#navigation [aria-current]').count(),1);
+   assert.equal(targets.length,6);
+   const extra=await p.locator('#moduleLinks a').evaluateAll(els=>els.map(e=>e.dataset.module));
+   assert.equal(extra.length,8);
+   for(const name of [...extra,...targets]){
+     if(extra.includes(name)){await p.click('#manage');if(name==='count')await shot('menu')}
+     await p.locator('#app-header a[data-module="'+name+'"]').click();
+     await p.waitForSelector('#app-header a[aria-current][data-module="'+name+'"]',{state:'attached'});
+     assert.equal(await p.locator('#app-header a[aria-current]').count(),1);
      assert.equal(await p.locator('#app-sidebar').count(),0);
      if(['purchases','suppliers','debts','prices','operators'].includes(name)){
        await p.waitForSelector('#content h2');
@@ -91,6 +102,9 @@ async function run(){
    await p.selectOption('#cloudPolicy','always');await p.reload();
    await p.waitForSelector('#cloudPolicy');assert.equal(await p.inputValue('#cloudPolicy'),'always');
    await shot('prefs');
+   await p.check('#dailyGemini');await p.goto('/pos.html');await p.waitForSelector('#openingTip:not([hidden])',{state:'attached'});
+   await p.reload();await p.waitForSelector('#openingTip:not([hidden])',{state:'attached'});
+   assert.equal(automatic,1);await p.click('#alertBell');await shot('advice');await p.click('#closeAlerts');
    await p.click('#navigation a[data-module=assistant]');await p.waitForSelector('#ask:enabled');
    await p.fill('#question',question);await p.click('#ask');await p.waitForSelector('.adviceCard');
    assert.equal(calls,2);assert.equal(await p.locator('#approval[open]').count(),0);
@@ -130,15 +144,49 @@ async function run(){
    });
    await p.click('#chargeButton');await p.waitForSelector('#retrySale:enabled');
    assert.equal(await p.isDisabled('#shiftButton'),true);
-   await p.reload();await p.waitForSelector('#retrySale:enabled');await p.click('#retrySale');
+   await p.reload();await p.waitForSelector('#retrySale:enabled');
+   await p.evaluate(()=>{
+     window.jobs=[];
+     window.print=()=>{throw Error('Se abrió el selector de impresión')};
+     marketPreferences.set('printer','Caja simulada');
+     marketDevices.desktop=true;
+     marketDevices.request=async(type,data)=>{
+       jobs.push({type,...data});
+       await new Promise(resolve=>window.completePrint=resolve);
+       return {submitted:true};
+     };
+   });
+   await p.click('#retrySale');await p.waitForFunction(()=>window.jobs.length>0);
+   const jobs=await p.evaluate(()=>window.jobs);
+   assert.equal(jobs.length,1);assert.equal(jobs[0].printer,'Caja simulada');assert.equal(jobs[0].paper,'80');
+   assert.ok(jobs[0].height>50&&jobs[0].height<155);
+   assert.equal(await p.locator('#rollView[open]').count(),0);
+   const pdf=(await p.pdf({preferCSSPageSize:true,displayHeaderFooter:false})).toString('latin1');
+   const boxes=pdf.match(/\/MediaBox\s*\[[^\]]+\]/g);
+   console.log('UI PRINT',jobs[0].height,boxes);
+   assert.equal(boxes.length,1);
+   const dims=boxes[0].match(/[\d.]+/g).map(n=>Number(n)*25.4/72);
+   assert.ok(Math.abs(dims[2]-80)<1&&Math.abs(dims[3]-jobs[0].height)<1);
+   await p.evaluate(()=>window.completePrint());
    await p.waitForSelector('#shiftButton:enabled');
    assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
    const history=await (await context.request.get('/api/sales/history')).json();
    assert.equal(history.valid,1);assert.equal(history.amount,6);
    const inventory=await (await context.request.get('/api/products')).json();
    assert.equal(inventory.find(i=>i.name==='Frijol').stock,3.25);
+   await p.click('#alertBell');await p.waitForSelector('#storeAlerts .noticeLeader');
+   assert.match(await p.innerText('#alertList'),/Frijol/);
+   await shot('recent');await p.click('#closeAlerts');
+   await p.evaluate(()=>{marketDevices.request=async()=>{throw Error('Ticketera sin papel')}});
+   await scan('0,250*72501');await p.keyboard.press('F8');await p.click('#chargeButton');
+   await p.waitForSelector('#printWarning:not([hidden])');
+   assert.match(await p.innerText('#printWarning'),/Venta guardada/);
+   assert.equal(await p.locator('#retrySale:visible').count(),0);
+   assert.equal((await (await context.request.get('/api/sales/history')).json()).valid,2);
+   await p.click('#closeReceipt');
+   console.log('UI PASS impresión directa sin diálogo y fallo sin recobro');
    await p.goto('/sales.html');await p.waitForSelector('#salesRows [data-receipt]');
-   await p.fill('#search','Frijol');await p.press('#search','Enter');
+   await p.fill('#search','V-000001');await p.waitForSelector('#salesRows [data-receipt="2"]',{state:'detached'});
    await p.waitForFunction(()=>document.querySelector('#salesCount').textContent==='1 resultado');
    assert.match(await p.innerText('#todayTotal'),/6\.00/);
    const date=history.from.split('-').reverse().join('/');
@@ -151,6 +199,30 @@ async function run(){
    await shot('history');
    await p.selectOption('#payFilter','Yape');await p.waitForFunction(()=>document.querySelector('#todayCount').textContent==='0');
    console.log('UI PASS kg, pago exacto, pérdida de confirmación, reapertura de caja y filtros de historial');
+   await p.goto('/settings.html');await p.waitForSelector('#testPrint');
+   await p.evaluate(()=>{
+     window.print=()=>{throw Error('Se abrió un diálogo')};
+     marketDevices.desktop=true;
+     marketPreferences.set('receiptMode','thermal');
+     marketPreferences.set('printer','Ticketera');
+     window.thermal=[];
+     marketDevices.request=async(type,data)=>{
+       if(type==='receipt.print')thermal.push([data.paper,atob(data.raster).length,data.height]);
+       return {submitted:true};
+     };
+   });
+   for(const mm of ['58','80']){
+     await p.evaluate(mm=>document.documentElement.dataset.paper=mm,mm);
+     await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
+     await shot('test'+mm);
+     await p.click('#printReceipt');
+     await p.waitForFunction(()=>!document.querySelector('#rollView').open||!document.querySelector('#printWarning').hidden);
+     if(await p.isVisible('#printWarning'))throw Error('No se pudo componer ESC/POS: '+await p.innerText('#printWarning'));
+   }
+   const tickets=await p.evaluate(()=>thermal);
+   assert.equal(tickets.length,2);
+   assert.ok(tickets[0][1]>10000&&tickets[0][1]%48===0&&tickets[1][1]>10000&&tickets[1][1]%72===0);
+   console.log('UI PASS ESC/POS 58 y 80 mm',JSON.stringify(tickets));
    assert.deepEqual(errors,[]);
    console.log('UI PASS permisos, navegación, conversación y diseño adaptable');
  }finally{await browser.close()}

@@ -22,13 +22,7 @@
 .walletLogo{width:14mm;height:11mm;filter:grayscale(1) contrast(4)}.walletLogo svg{width:100%;height:100%;display:block}
 .slip footer{padding-top:3.7mm;font-size:8.5pt;break-inside:avoid}.slip footer svg{display:block;max-width:100%;margin:3mm auto 1mm}
 #printCopy{position:fixed;top:0;left:-10000px;width:var(--slip-width,80mm);pointer-events:none}
-@media print{
- body:has(#rollView[open]),html:has(#rollView[open]){margin:0!important;padding:0!important;background:white!important;overflow:visible!important;height:auto!important;min-height:0!important;width:var(--slip-width,80mm)!important}
- body:has(#rollView[open])>:not(#printCopy):not(svg){display:none!important}
- dialog::backdrop{display:none!important;background:none!important;backdrop-filter:none!important}
- body:has(#rollView[open])>svg{position:absolute;left:0;top:0}
- #printCopy{position:static;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-}
+
 #rollView{border:0;border-radius:14px;color:#162934;color-scheme:light}
 #rollView::backdrop{background:#0c233973}
 #rollView .flex{display:flex;align-items:center}#rollView button{border:0;cursor:pointer;border-radius:8px;padding:8px 18px;font-weight:600}
@@ -40,8 +34,17 @@ html[data-paper="58"]{--slip-width:58mm}
 html[data-paper="58"] .slip{padding:2mm;font-size:8pt}
 html[data-paper="58"] .slipGrid{font-size:7.2pt;grid-template-columns:7mm 1fr 9mm 10mm;gap:.6mm}
 html[data-paper="58"] .slipTotal b{font-size:12pt}
+/* Match the width and height of the off-screen copy in both preview and direct printing. */
+.slip{padding:1.4mm 4mm 2mm}
+html[data-paper="58"] .slip{padding:1.4mm 4.5mm 2mm}
+.slip footer{padding-top:2mm}
+.slip footer svg{margin:1.5mm auto .7mm}
 @media print{
- html:has(#rollView[open]) body #printCopy{display:block!important;visibility:visible!important}
- body:has(#rollView[open]) #printCopy *{visibility:visible!important}
- html[data-paper=sheet]:has(#rollView[open]),html[data-paper=sheet] body:has(#rollView[open]){width:auto!important}
+ html:is([data-print-receipt],:has(#rollView[open])),
+ html:is([data-print-receipt],:has(#rollView[open])) body{display:block!important;margin:0!important;padding:0!important;background:#fff!important;overflow:visible!important;height:auto!important;min-height:0!important;width:auto!important}
+ html:is([data-print-receipt],:has(#rollView[open])) body>:not(#printCopy){display:none!important}
+ html:is([data-print-receipt],:has(#rollView[open])) body #printCopy{display:block!important;position:static!important;visibility:visible!important;margin:0!important;padding:0!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ html:is([data-print-receipt],:has(#rollView[open])) #printCopy *{visibility:visible!important}
+ #printCopy .slip{margin:0!important}
+ dialog::backdrop{display:none!important;background:none!important;backdrop-filter:none!important}
 }

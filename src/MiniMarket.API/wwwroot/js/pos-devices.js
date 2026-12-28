@@ -1,8 +1,5 @@
 (() => {
   const notice = document.querySelector('#deviceNotice');
-  const printButton = document.querySelector('#printReceipt');
-  const receiptWarning = document.querySelector('#printWarning');
-  let lastPrinter;
 
   function render(kind, status) {
     const indicator = document.querySelector('#' + kind + 'Indicator');
@@ -20,15 +17,6 @@
     }
   }
 
-  function updatePrintWarning() {
-    const failed = lastPrinter?.state === 'error';
-    receiptWarning.hidden = !failed;
-    receiptWarning.textContent = failed
-      ? 'La venta se guardó. La impresora indica: ' + lastPrinter.label + '. Puedes reimprimir desde Ventas cuando esté lista.'
-      : '';
-    printButton.disabled = failed;
-  }
-
   async function poll() {
     const desktopOnly = marketDevices.unknown('El navegador no puede verificar los equipos locales.');
     const unknown = error => marketDevices.unknown(error.message);
@@ -38,10 +26,8 @@
     ]) : [desktopOnly, desktopOnly];
 
     notice.textContent = '';
-    lastPrinter = printer;
     render('printer', printer);
     render('scanner', scanner);
-    updatePrintWarning();
     if (marketDevices.desktop) setTimeout(poll, 5000);
   }
 

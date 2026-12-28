@@ -27,7 +27,9 @@
             <option value="always">Permitir siempre para mi usuario en esta PC</option>
             <option value="local">Solo análisis local</option>
           </select>
-          <p>Al pulsar Preguntar, Gemini podrá recibir tu pregunta, hasta tres intercambios anteriores y datos de la tienda. Incluyen productos, costos, precios, importes de ventas, gastos por categoría, proveedores, compras, fiados y turnos.</p>
+                      <label><input type="checkbox" id="dailyGemini"> Añadir una sugerencia automática de Gemini al abrir Caja</label>
+            <p>Con «Permitir siempre», puedes activar un envío diario por usuario y caja. Incluye los totales de alertas, hasta diez productos prioritarios con cantidades y fechas, y el de mayor frecuencia de venta. Los avisos básicos funcionan sin internet.</p>
+            <p>Al pulsar Preguntar, Gemini podrá recibir tu pregunta, hasta tres intercambios anteriores y datos de la tienda. Incluyen productos, costos, precios, importes de ventas, gastos por categoría, proveedores, compras, fiados y turnos.</p>
           <p>El resumen excluye PIN, claves, teléfonos y nombres de clientes y cajeros. Evita escribir datos personales. Google puede usar el contenido del plan gratuito para mejorar sus productos.</p>
           <p>La opción se puede cambiar aquí en cualquier momento. Las fotos y listas se autorizan por separado al inventariar.</p>
           <output id="policyStatus" role="status"></output>
@@ -97,8 +99,8 @@
         </section>
         <section class="panel settings-card">
           <h2>Impresora de recibos</h2>
-          <p>Consulta el estado en Windows y elige en el cuadro de impresión la impresora y el papel admitido por su controlador.</p>
-          <label for="printerSelect">Impresora de referencia</label>
+          <p>Elige la impresora de esta caja una sola vez. Para rollos, selecciona el ancho real de la ticketera.</p>
+          <label for="printerSelect">Impresora de esta caja</label>
           <select id="printerSelect"><option value="">Predeterminada de Windows</option></select>
           <output id="printerStatus" role="status">Consultando Windows…</output>
           <output id="preferenceResult" role="status"></output>
@@ -108,6 +110,14 @@
             <option value="80">Compacto · 80 mm</option>
             <option value="sheet">Hoja · según el controlador</option>
           </select>
+          <label><input id="autoReceipt" type="checkbox"> Imprimir al cobrar sin abrir la vista previa</label>
+          <label for="receiptMode">Modo de impresión</label>
+          <select id="receiptMode">
+            <option value="windows">Windows · largo según el recibo</option>
+            <option value="thermal">ESC/POS · ticketera compatible de 203 ppp</option>
+            <option value="dialog">Elegir impresora en cada impresión</option>
+          </select>
+          <p id="printHelp"></p>
           <label for="samplePayment">Ejemplo de recibo</label>
           <select id="samplePayment">
             <option value="cash">Efectivo con vuelto</option>
@@ -123,7 +133,7 @@
           <h2>Apariencia</h2>
           <label for="appearanceMode">Tema de la interfaz</label>
           <select id="appearanceMode"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
-          <label id="startSummary" hidden><input type="checkbox" id="onEntry"> Abrir el resumen de YOVI IA al iniciar sesión</label>
+          <label id="startSummary" hidden><input type="checkbox" id="onEntry"> Mostrar avisos de tienda al entrar a Caja</label>
         </section>
         <section class="panel settings-card">
           <h2>Base de datos y respaldos</h2>

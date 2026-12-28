@@ -151,6 +151,10 @@ try {
     $null = Invoke-Store 'settings/storage/verify' @{name='minimarket-backup-invalid.db'} 400
     $null = Invoke-Store 'settings/storage/restore' @{name='minimarket-backup-invalid.db';confirmed=$true} 400
     if ((Invoke-Store 'settings/storage').pending) {throw 'Restauración incorrecta.'}
+    $alerts = Invoke-Store 'alerts'
+    if ($alerts.fast.tickets -ne 1 -or $alerts.fast.name -ne 'Arroz' -or $alerts.fast.quantity -ne 1.25){throw 'Las anulaciones deben excluirse de la rotación.'}
+    if (!($alerts.items | Where-Object { $_.name -eq 'Agua mineral 600 ml' -and $_.stock -eq 3 })) {throw 'Falta el aviso de reposición.'}
+    $null = Invoke-Store 'alerts/advice' @{consent=$false} 400
     $bulk = Invoke-Store products @{name='Producto de volumen';stock=150;minimumStock=5;salePrice=2;purchaseCost=1}
     for($i=0;$i -lt 103;$i++){
         $null=Invoke-Store sales @{items=@(@{productId=$bulk.id;quantity=1});paymentMethod=1;amountReceived=2;requestId=[guid]::NewGuid()}
@@ -172,6 +176,9 @@ try {
     $null = Invoke-Store 'statistics' $null 403
     $null = Invoke-Store 'insights' $null 403
     $null = Invoke-Store 'insights/order.xlsx' $null 403
+    $notice = Invoke-Store alerts
+    if ($notice.fast.tickets -ne 103 -or ($notice | ConvertTo-Json -Depth 8) -match 'customer|purchaseCost|supplier|cashier|unitCost') {throw 'Avisos de caja incorrectos.'}
+    $null = Invoke-Store 'alerts/advice' @{consent=$true} 403
     $null = Invoke-Store 'settings/storage/verify' @{name=$copy.name} 403
     $null = Invoke-Store 'sales/history'
     $null = Invoke-Store 'reports/summary' $null 403

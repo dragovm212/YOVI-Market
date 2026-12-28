@@ -3,17 +3,30 @@
  $('appearanceMode').value=marketAppearance.mode;
  $('appearanceMode').onchange=e=>marketAppearance.setMode(e.target.value);
  const session=await storeSession;
- if(!session || session.cashier)return;
+ if(!session)return;
  $('startSummary').hidden=false;
  const setting='summary.'+session.name;
- $('onEntry').checked=marketPreferences.get(setting,'0')==='1';
+ $('onEntry').checked=marketPreferences.get(setting,'1')==='1';
  $('onEntry').onchange=()=>marketPreferences.set(setting,$('onEntry').checked?'1':'0');
+ if(session.cashier)return;
  const choice=cloudPreference(session);
+ const autoKey='alerts.gemini.'+session.station+'.'+session.name;
+ const daily=$('dailyGemini');
+ function sync(){
+   daily.disabled=choice.read()!=='always';
+   daily.checked=!daily.disabled&&marketPreferences.get(autoKey,'0')==='1';
+ }
+ daily.onchange=()=>{
+   const saved=marketPreferences.set(autoKey,daily.checked?'1':'0');
+   sync();$('policyStatus').textContent=saved?'Preferencia de apertura guardada.':'No se pudo guardar la preferencia.';
+ };
  const policy=$('cloudPolicy');
- policy.value=choice.read();
+ policy.value=choice.read();sync();
  policy.onchange=()=>{
    const saved=choice.write(policy.value);
    if(!saved)policy.value=choice.read();
+   if(choice.read()!=='always')marketPreferences.set(autoKey,'0');
+   sync();
    $('policyStatus').textContent=saved?'Preferencia guardada para este usuario en esta PC.':'No se pudo guardar el permiso. Comprueba el almacenamiento local.';
  };
  $('preferencesNav').hidden=$('geminiTab').hidden=false;
