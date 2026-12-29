@@ -24,9 +24,14 @@ internal sealed class ReceiptPrinter
     private static bool IsPos80(string roll, string printer) =>
         roll == "80" && string.Equals(printer, "POS-80-Series", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsEpsonT20III(string roll, string printer) =>
+        roll == "80" && string.Equals(printer, "EPSON TM-T20III Receipt", StringComparison.OrdinalIgnoreCase);
+
     // null delegates the feed to the cutter. A number selects the fixed-feed alternative.
     internal static int? FixedMarginMm(string roll, string printer, JsonElement job)
     {
+        // The Epson has its own blade position. Never inherit calibration from the POS-80.
+        if (IsEpsonT20III(roll, printer)) return null;
         if (!IsPos80(roll, printer)) return 0;
         if (!job.TryGetProperty("pos80MarginMm", out var margin)) return null;
         if (margin.ValueKind != JsonValueKind.Number || !margin.TryGetInt32(out int mm) || mm is < 0 or > 20)
@@ -37,7 +42,7 @@ internal sealed class ReceiptPrinter
     // Match the actual installed queue, including when the cashier uses the Windows default.
     internal static bool UseRaster(string mode, string roll, string printer) => mode switch
     {
-        "windows" => IsPos80(roll, printer),
+        "windows" => IsPos80(roll, printer) || IsEpsonT20III(roll, printer),
         "thermal" when roll is "58" or "80" => true,
         "driver" => false,
         _ => throw new InvalidOperationException("Revisa el modo de impresión y el ancho del papel en Configuración.")
@@ -117,7 +122,7 @@ internal sealed class ReceiptPrinter
             output.Write(pixels, offset, lines * stride);
             offset += lines * stride;
         }
-        // POS-80-Series GS V 66 n advances to the blade plus n motion units before cutting.
+        // GS V 66 n advances to the blade plus n motion units before cutting.
         // Use one cut only. Fixed feed remains available on models that ignore this form.
         if (marginMm is null) output.Write([0x1d, 0x56, 66, 32]);
         else output.Write([0x1b, 0x64, 3, 0x1d, 0x56, 0]);

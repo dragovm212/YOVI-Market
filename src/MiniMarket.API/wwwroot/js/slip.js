@@ -115,12 +115,14 @@ async function submit(){
     const job={printer:marketPreferences.get('printer',''),paper:document.documentElement.dataset.paper,height,mode:mode()};
     // A blank selection follows the current Windows default. The desktop verifies the
     // actual queue before using the bitmap, even if the default changed during checkout.
+    const queue=job.printer.toUpperCase();
+    // The Epson driver exposes a fixed page. The 576-dot image already contains both margins.
     const automatic=job.mode==='windows' && job.paper==='80' &&
-      (!job.printer || job.printer.toUpperCase()==='POS-80-SERIES');
+      (!queue || queue==='POS-80-SERIES' || queue==='EPSON TM-T20III RECEIPT');
     if(job.mode==='thermal' && (!job.printer || job.paper==='sheet'))
       throw Error('Selecciona la ticketera por nombre y el ancho del rollo en Configuración.');
     if(job.mode==='thermal' || automatic){
-      if(job.paper==='80' && (!job.printer || job.printer.toUpperCase()==='POS-80-SERIES')){
+      if(job.paper==='80' && (!queue || queue==='POS-80-SERIES')){
         const margin=marketPreferences.get('pos80MarginMm','');
         if(/^(0|4|8|12|16|20)$/.test(margin))job.pos80MarginMm=Number(margin);
       }

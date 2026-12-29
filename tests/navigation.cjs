@@ -219,7 +219,7 @@ async function run(){
    await p.goto('/settings.html');await p.waitForSelector('#testPrint');
    await p.evaluate(()=>{
      marketDevices.desktop=true;
-     marketDevices.getPrinters=async()=>({printers:[{name:'POS-80-Series',isDefault:true,status:'Lista'},{name:'Otra'}]});
+     marketDevices.getPrinters=async()=>({printers:[{name:'POS-80-Series',isDefault:true,status:'Lista'},{name:'EPSON TM-T20III Receipt'},{name:'Otra'}]});
      document.querySelector('#receiptMode').disabled=false;
    });
    await p.click('#refreshPrinters');
@@ -319,6 +319,35 @@ async function run(){
    assert.ok(longTicket.rows>tickets[1][3]);
    verifySpool(longTicket);
    console.log('UI PASS 30 productos en un solo recibo',pages[0]);
+   // The 80 mm Epson must not print a fixed-size driver page. Exercise the actual cash example.
+   await p.selectOption('#printerSelect','EPSON TM-T20III Receipt');
+   assert.equal(await p.isVisible('#pos80MarginMm'),false);
+   assert.match(await p.innerText('#printHelp'),/72 mm/);
+   await p.selectOption('#samplePayment','cash');
+   await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
+   assert.match(await p.innerText('#rollView'),/P-000151/);
+   assert.match(await p.innerText('#rollView .slipTotal'),/20\.00/);
+   await p.click('#printReceipt');
+   await p.waitForFunction(()=>!document.querySelector('#rollView').open);
+   const epson=await p.evaluate(()=>window.lastTicket);
+   assert.equal(epson.printer,'EPSON TM-T20III Receipt');
+   assert.equal(epson.mode,'windows');
+   assert.equal(epson.pos80MarginMm,undefined);
+   const cashBytes=Buffer.from(epson.raster,'base64');
+   assert.equal(cashBytes.length,epson.rows*72);
+   const top=Math.floor(cashBytes.findIndex(b=>b!==0)/72);
+   assert.ok(top>=0 && top<=20,'El logo debe empezar en los primeros 2,5 mm de imagen');
+   for(let y=0;y<epson.rows;y++){
+     const line=cashBytes.subarray(y*72,(y+1)*72);
+     assert.ok(!line.subarray(0,3).some(Boolean) && !line.subarray(69).some(Boolean),'Dejar al menos 3 mm libres a ambos lados');
+   }
+   assert.ok(epson.rows>700 && epson.rows<1150,'Largo de recibo, no de hoja');
+   verifySpool(epson);
+   if(process.env.YOVI_TEST_PREVIEWS){
+     const proof=await p.evaluate(()=>window.proof);
+     for(let i=0;i<proof.length;i+=3600)console.log('UI_cash_'+proof.slice(i,i+3600)+'!');
+   }
+   console.log('UI PASS Epson P-000151',epson.rows,'filas, margen superior',top,'puntos');
    // A truncated bitmap cannot reach the device. Keep the preview for recovery.
    await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
    await p.evaluate(()=>{
@@ -334,7 +363,7 @@ async function run(){
    await p.click('#printReceipt');
    await p.waitForSelector('#printWarning:not([hidden])');
    assert.match(await p.innerText('#printWarning'),/incompleto/);
-   assert.equal(await p.evaluate(()=>thermal.length),3);
+   assert.equal(await p.evaluate(()=>thermal.length),4);
    await p.evaluate(()=>{
      restoreCanvas();
      marketPreferences.set('receiptMode','driver');

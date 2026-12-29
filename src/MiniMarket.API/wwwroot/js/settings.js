@@ -17,15 +17,18 @@
     auto.disabled = !marketDevices.desktop || mode.value === 'dialog';
     auto.checked = !auto.disabled && marketPreferences.get('autoReceipt','1') === '1';
     const selected = printerSelect.value || printers.find(item => item.isDefault)?.name;
-    const direct80 = (mode.value === 'windows' || mode.value === 'thermal') &&
-      paperSelect.value === '80' && selected?.toUpperCase() === 'POS-80-SERIES';
+    const roll80 = (mode.value === 'windows' || mode.value === 'thermal') && paperSelect.value === '80';
+    const direct80 = roll80 && selected?.toUpperCase() === 'POS-80-SERIES';
+    const epson = roll80 && selected?.toUpperCase() === 'EPSON TM-T20III RECEIPT';
     document.querySelector('#pos80MarginOptions').hidden = !marketDevices.desktop || !direct80;
     document.querySelector('#printHelp').textContent = !marketDevices.desktop ?
       'Para imprimir sin diálogos abre la aplicación de Windows.' : mode.value === 'dialog' ?
-      'La vista previa y el selector aparecerán antes de imprimir.' : mode.value === 'thermal' ?
+      'La vista previa y el selector aparecerán antes de imprimir.' :
+      epson ? 'Epson TM-T20III · Impresión directa en rollo de 80 mm. Se centra el recibo en 72 mm útiles y se corta después del número.' :
+      mode.value === 'thermal' ?
       'Solo para equipos ESC/POS. La ticketera recibe la imagen del recibo y la orden de corte. Haz una prueba antes de vender.' :
       direct80 ? 'POS-80-Series · Envío directo a 80 mm. Se imprime hasta el código de barras y luego se solicita el corte. Prueba antes de vender.' :
-      mode.value === 'windows' && paperSelect.value === '80' ? 'En POS-80-Series se usa ESC/POS directo. Las demás impresoras usan su controlador de Windows.' :
+      mode.value === 'windows' && paperSelect.value === '80' ? 'En POS-80-Series y EPSON TM-T20III Receipt se usa ESC/POS directo. Las demás impresoras usan su controlador de Windows.' :
       'Se usará el controlador de Windows. Revisa el tamaño del papel si sobra espacio o se recorta el recibo.';
   }
   auto.onchange=()=>savePreference('autoReceipt',auto.checked?'1':'0');

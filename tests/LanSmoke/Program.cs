@@ -16,8 +16,19 @@ Require(!ReceiptPrinter.UseRaster("windows","80","POS-80-Series PDF") &&
         !ReceiptPrinter.UseRaster("driver","80",defaultQueue) &&
         ReceiptPrinter.UseRaster("thermal","58","Ticketera"), "No cambiar otras colas, formatos ni el controlador manual");
 
+const string epson = "EPSON TM-T20III Receipt";
+Require(ReceiptPrinter.UseRaster("windows","80",epson) &&
+        ReceiptPrinter.UseRaster("windows","80",ReceiptPrinter.SelectPrinter("",epson,[defaultQueue,epson])) &&
+        ReceiptPrinter.UseRaster("windows","80",epson.ToLowerInvariant()) &&
+        !ReceiptPrinter.UseRaster("windows","80",epson+" PDF") &&
+        !ReceiptPrinter.UseRaster("windows","58",epson) &&
+        !ReceiptPrinter.UseRaster("windows","sheet",epson) &&
+        !ReceiptPrinter.UseRaster("driver","80",epson), "Epson automática solo en su cola y rollo de 80 mm");
+
 var emptyJob = JsonSerializer.SerializeToElement(new {});
 var customJob = JsonSerializer.SerializeToElement(new {pos80MarginMm=16});
+Require(ReceiptPrinter.FixedMarginMm("80",epson,customJob) is null &&
+        ReceiptPrinter.FixedMarginMm("80",epson,emptyJob) is null,"Corte Epson independiente de POS-80-Series");
 Require(ReceiptPrinter.FixedMarginMm("80",defaultQueue,emptyJob) is null &&
         ReceiptPrinter.FixedMarginMm("80","pos-80-series",customJob)==16 &&
         ReceiptPrinter.FixedMarginMm("80",defaultQueue,JsonSerializer.SerializeToElement(new {pos80MarginMm=0}))==0 &&
@@ -92,12 +103,14 @@ foreach (var missing in new[]{"Desconectada","Microsoft Print to PDF"})
     catch (InvalidOperationException) { blocked=true; }
     Require(blocked,"No reenviar a otra impresora o PDF al cobrar");
 }
-Console.WriteLine("OK: ESC/POS 58 y 80 mm, POS-80-Series, corte en posición de cuchilla, márgenes de 0 a 20 mm y escrituras parciales");
+Console.WriteLine("OK: ESC/POS 58 y 80 mm, Epson TM-T20III y POS-80-Series, corte en posición de cuchilla, márgenes de 0 a 20 mm y escrituras parciales");
 if (args.SequenceEqual(new[]{"--receipts-only"})) return;
 if (args.SequenceEqual(new[]{"--check-raster"}))
 {
     var sample = JsonSerializer.Deserialize<JsonElement>(Console.ReadLine()!);
-    var selected = ReceiptPrinter.SelectPrinter(sample.GetProperty("printer").GetString(),defaultQueue,[defaultQueue,"Ticketera"]);
+    var selected = ReceiptPrinter.SelectPrinter(sample.GetProperty("printer").GetString(),defaultQueue,[defaultQueue,"Ticketera",epson]);
+    Require(ReceiptPrinter.UseRaster(sample.GetProperty("mode").GetString()!,sample.GetProperty("paper").GetString()!,selected),
+        "La impresión directa debe coincidir con la impresora real");
     int? mm = ReceiptPrinter.FixedMarginMm(sample.GetProperty("paper").GetString()!,selected,sample);
     CheckRaster(sample.GetProperty("raster").GetBytesFromBase64(),sample.GetProperty("paper").GetString()=="58"?384:576,
         sample.GetProperty("rows").GetInt32(),mm);
