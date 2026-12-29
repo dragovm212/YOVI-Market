@@ -348,6 +348,19 @@ async function run(){
      for(let i=0;i<proof.length;i+=3600)console.log('UI_cash_'+proof.slice(i,i+3600)+'!');
    }
    console.log('UI PASS Epson P-000151',epson.rows,'filas, margen superior',top,'puntos');
+   await p.evaluate(s=>showReceipt({...s,createdAtUtc:new Date().toISOString()},{sample:true}),{"id":153,"number":"P-01-TEST","cashier":"PRUEBA","paymentMethod":1,"total":211.4,"subtotal":211.4,"cash":211.4,"change":38.6,"card":0,"wallet":0,"items":[{"productName":"Coca-Cola 500 ml","quantity":2,"unitPrice":3.5,"lineTotal":7,"byWeight":false},{"productName":"Leche Gloria 390 g","quantity":3,"unitPrice":4.5,"lineTotal":13.5,"byWeight":false},{"productName":"Pan francés","quantity":12,"unitPrice":0.3,"lineTotal":3.6,"byWeight":false},{"productName":"Arroz Costeño 1 kg","quantity":2,"unitPrice":5.5,"lineTotal":11,"byWeight":false},{"productName":"Azúcar rubia 1 kg","quantity":1,"unitPrice":4.1,"lineTotal":4.1,"byWeight":false},{"productName":"Aceite vegetal 1 L","quantity":1,"unitPrice":9.6,"lineTotal":9.6,"byWeight":false},{"productName":"Huevos de corral","quantity":6,"unitPrice":0.7,"lineTotal":4.2,"byWeight":false},{"productName":"Fideos Don Vittorio 500 g","quantity":2,"unitPrice":3.9,"lineTotal":7.8,"byWeight":false},{"productName":"Avena 3 Ositos","quantity":1,"unitPrice":3.2,"lineTotal":3.2,"byWeight":false},{"productName":"Atún en aceite 170 g","quantity":2,"unitPrice":6.4,"lineTotal":12.8,"byWeight":false},{"productName":"Sal de mesa 1 kg","quantity":1,"unitPrice":1.9,"lineTotal":1.9,"byWeight":false},{"productName":"Lentejas","quantity":0.75,"unitPrice":7.2,"lineTotal":5.4,"byWeight":true},{"productName":"Café instantáneo 50 g","quantity":1,"unitPrice":8.5,"lineTotal":8.5,"byWeight":false},{"productName":"Yogur de fresa 1 L","quantity":1,"unitPrice":6.9,"lineTotal":6.9,"byWeight":false},{"productName":"Galletas de vainilla","quantity":4,"unitPrice":1.2,"lineTotal":4.8,"byWeight":false},{"productName":"Agua sin gas 625 ml","quantity":3,"unitPrice":1.5,"lineTotal":4.5,"byWeight":false},{"productName":"Queso fresco","quantity":0.5,"unitPrice":22,"lineTotal":11,"byWeight":true},{"productName":"Papas amarillas","quantity":1.5,"unitPrice":3.6,"lineTotal":5.4,"byWeight":true},{"productName":"Manzana delicia","quantity":1.25,"unitPrice":4.8,"lineTotal":6,"byWeight":true},{"productName":"Plátano de seda","quantity":2,"unitPrice":3.4,"lineTotal":6.8,"byWeight":true},{"productName":"Jugo de durazno 1 L","quantity":1,"unitPrice":4.9,"lineTotal":4.9,"byWeight":false},{"productName":"Harina preparada 1 kg","quantity":1,"unitPrice":5.2,"lineTotal":5.2,"byWeight":false},{"productName":"Chocolate para taza","quantity":2,"unitPrice":2.3,"lineTotal":4.6,"byWeight":false},{"productName":"Detergente en polvo 800 g","quantity":1,"unitPrice":9.5,"lineTotal":9.5,"byWeight":false},{"productName":"Jabón de tocador","quantity":3,"unitPrice":2.5,"lineTotal":7.5,"byWeight":false},{"productName":"Papel higiénico doble hoja x 4","quantity":2,"unitPrice":6.8,"lineTotal":13.6,"byWeight":false},{"productName":"Pasta dental 90 g","quantity":1,"unitPrice":7.3,"lineTotal":7.3,"byWeight":false},{"productName":"Lavavajilla 500 g","quantity":1,"unitPrice":4.6,"lineTotal":4.6,"byWeight":false},{"productName":"Servilletas x 100","quantity":1,"unitPrice":3.2,"lineTotal":3.2,"byWeight":false},{"productName":"Inca Kola 1.5 L","quantity":2,"unitPrice":6.5,"lineTotal":13,"byWeight":false}]});
+   await p.waitForSelector('#rollView[open]');
+   assert.equal(await p.locator('#rollView .slipLines .slipGrid').count(),30);
+   assert.ok((await p.innerText('#rollView')).includes('P-000153'));
+   await p.click('#printReceipt');
+   await p.waitForFunction(()=>!document.querySelector('#rollView').open);
+   const extra=await p.evaluate(()=>window.lastTicket);
+   assert.equal(extra.printer,'EPSON TM-T20III Receipt');
+   assert.ok(extra.rows>1700&&extra.rows<3400);
+   verifySpool(extra);
+   const proof30=await p.evaluate(()=>window.proof);
+   for(let i=0;i<proof30.length;i+=3600)console.log("UI_large_"+proof30.slice(i,i+3600)+"!");
+   console.log('UI PASS Epson P-000153',extra.rows, 'filas');
    // A truncated bitmap cannot reach the device. Keep the preview for recovery.
    await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
    await p.evaluate(()=>{
@@ -363,7 +376,7 @@ async function run(){
    await p.click('#printReceipt');
    await p.waitForSelector('#printWarning:not([hidden])');
    assert.match(await p.innerText('#printWarning'),/incompleto/);
-   assert.equal(await p.evaluate(()=>thermal.length),4);
+   assert.equal(await p.evaluate(()=>thermal.length),5);
    await p.evaluate(()=>{
      restoreCanvas();
      marketPreferences.set('receiptMode','driver');
