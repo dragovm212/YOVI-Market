@@ -354,13 +354,13 @@ async function run(){
    assert.ok((await p.innerText('#rollView')).includes('P-000153'));
    await p.click('#printReceipt');
    await p.waitForFunction(()=>!document.querySelector('#rollView').open);
-   const extra=await p.evaluate(()=>window.lastTicket);
-   assert.equal(extra.printer,'EPSON TM-T20III Receipt');
-   assert.ok(extra.rows>1700&&extra.rows<3400);
-   verifySpool(extra);
+   const sample153=await p.evaluate(()=>window.lastTicket);
+   assert.equal(sample153.printer,'EPSON TM-T20III Receipt');
+   assert.ok(sample153.rows>1700&&sample153.rows<3400);
+   verifySpool(sample153);
    const proof30=await p.evaluate(()=>window.proof);
    for(let i=0;i<proof30.length;i+=3600)console.log("UI_large_"+proof30.slice(i,i+3600)+"!");
-   console.log('UI PASS Epson P-000153',extra.rows, 'filas');
+   console.log('UI PASS Epson P-000153',sample153.rows, 'filas');
    // A truncated bitmap cannot reach the device. Keep the preview for recovery.
    await p.click('#testPrint');await p.waitForSelector('#rollView[open]');
    await p.evaluate(()=>{
