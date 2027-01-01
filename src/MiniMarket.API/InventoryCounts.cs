@@ -55,7 +55,7 @@ public static class InventoryCounts
             var change = target - product.Stock;
             product.ChangeStock(target);
             var reason = data.Delivery ? "Recepción de mercadería" : "Conteo físico";
-            db.StockMovements.Add(new StockMovement(product.Id, change, StockMovementType.Adjustment,
+            db.StockMovements.Add(StockMovement.Record(product, change, data.Delivery ? StockMovementType.Restock : StockMovementType.Count,
                 $"{reason} · {StoreAccess.Cashier(ctx)} · {line.Previous} → {target}"));
             updated++;
         }

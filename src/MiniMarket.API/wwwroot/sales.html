@@ -7,7 +7,7 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
-<link rel="stylesheet" href="/css/slip.css"><link rel="stylesheet" href="/css/modules.css"></head>
+<link rel="stylesheet" href="/css/slip.css"><link rel="stylesheet" href="/css/modules.css"><link rel="stylesheet" href="/css/ledger.css"><link rel="stylesheet" href="/css/deals.css"></head>
 <body class="general-page sales-page">
   <header id="app-header" class="marketBar"></header>
   <div class="layout">
@@ -19,7 +19,7 @@
         <label class="customDate" hidden>Hasta<input id="to" type="date" min="2000-01-01"></label>
         <label>Caja<input id="stationFilter" maxlength="24" placeholder="Todas" list="boxes" autocomplete="off"><datalist id="boxes"></datalist></label>
         <label>Pago<select id="payFilter"><option value="all">Todos</option><option value="cash">Efectivo</option><option value="Yape">Yape</option><option value="Plin">Plin</option><option value="wallet">Billeteras</option><option value="card">Tarjeta</option><option value="mixed">Mixto</option><option value="credit">Fiado</option></select></label>
-        <label>Estado<select id="stateFilter"><option value="all">Todos</option><option value="valid">Vigentes</option><option value="void">Anuladas</option></select></label>
+        <label>Estado<select id="stateFilter"><option value="all">Todos</option><option value="valid">Vigentes</option><option value="void">Anuladas</option><option value="refund">Con devolución</option></select></label>
         <button type="submit" class="button">Actualizar</button>
         <button type="reset" class="button secondary">Limpiar</button>
       </form>
@@ -38,19 +38,29 @@
         <div class="pageStrip"><button class="small" id="prevPage" disabled>← Anterior</button>
           <span id="pageLabel" aria-live="polite"></span><button class="small" id="nextPage" disabled>Siguiente →</button></div>
       </section>
-      <details class="panel" id="cashClosing" hidden>
-        <summary>Cierre de caja de hoy</summary>
-        <p id="cashExpected"></p>
-        <form id="cashCountForm" class="settings-actions">
-          <label>Contado en soles <input name="counted" type="number" min="0" max="1000000" step=".01" required></label>
-          <button class="button" type="submit">Registrar cierre</button>
-        </form>
-        <p id="closingStatus" role="status"></p>
-      </details>
+      <a class="button secondary" href="/register.html">Ver turno y arqueo de caja</a>
     </main></div>
   <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script src="/js/market-art.js"></script><script src="/js/desktop-devices.js"></script><script src="/js/slip.js"></script>
-  <script src="/js/sales-history.js"></script>
-<script src="/js/cash-closing.js"></script>
+  <div class="ledger-page">
+    <dialog id="returnDialog" aria-labelledby="returnTitle" class="refund-modal">
+      <form id="returnForm">
+        <h2 id="returnTitle">Devolver producto</h2>
+        <p id="receiptInfo"></p>
+        <fieldset id="returnFields">
+          <label>Producto del recibo<select id="returnItem" required></select></label>
+          <label><span id="returnUnit">Cantidad</span><input type="number" id="returnQty" inputmode="decimal" required></label>
+          <label>Motivo<input id="returnReason" placeholder="Ej. El cliente devolvió una unidad" maxlength="160" required></label>
+        </fieldset>
+        <div class="refund-result" id="refundResult" hidden></div>
+        <p class="stock-error" id="refundError" role="alert"></p>
+        <details id="refundHistory" hidden><summary>Devoluciones anteriores</summary><div id="refundList"></div></details>
+        <div class="stock-actions"><button type="button" id="closeRefund">Cerrar</button>
+          <button type="submit" id="applyRefund" class="stock-go">Revisar importe</button></div>
+      </form>
+    </dialog>
+  </div>
+  <script src="/js/refunds.js"></script><script src="/js/sales-history.js"></script>
+
 </body>
 </html>

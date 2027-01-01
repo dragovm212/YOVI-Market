@@ -43,15 +43,15 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
         {
             sheet.Cell(row, 1).Value = sale.CreatedAtUtc.ToLocalTime();
             sheet.Cell(row, 2).Value = sale.Number;
-            sheet.Cell(row, 3).Value = item.ProductName;
+            sheet.Cell(row, 3).Value = item.DisplayName;
             sheet.Cell(row, 4).Value = item.ProductCode;
             sheet.Cell(row, 5).Value = item.Quantity;
             sheet.Cell(row, 6).Value = item.UnitPrice;
             sheet.Cell(row, 7).Value = item.UnitCost;
             sheet.Cell(row, 8).Value = item.LineTotal;
-            sheet.Cell(row, 9).Value = item.LineTotal - item.UnitCost * item.Quantity;
+            sheet.Cell(row, 9).Value = item.LineTotal - decimal.Round(item.UnitCost * item.Quantity, 2, MidpointRounding.AwayFromZero);
             sheet.Cell(row, 10).Value = PaymentLabel(sale.PaymentMethod);
-            sheet.Cell(row, 11).Value = item.ByWeight ? "kg" : "und.";
+            sheet.Cell(row, 11).Value = item.ByWeight ? "kg" : item.UnitsPerPresentation > 1 ? $"x{item.UnitsPerPresentation}" : "und.";
             sheet.Cell(row, 12).Value = item.Discount;
             sheet.Cell(row, 13).Value = sale.Cashier;
             row++;
@@ -152,11 +152,11 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Gastos");
         sheet.Cell(1, 1).Value = "REPORTE DE GASTOS";
-        sheet.Range(1, 1, 1, 6).Merge();
+        sheet.Range(1, 1, 1, 7).Merge();
         sheet.Cell(1, 1).Style.Font.Bold = true;
         sheet.Cell(1, 1).Style.Font.FontSize = 16;
         sheet.Cell(2, 1).Value = $"Periodo: {from?.ToString("dd/MM/yyyy") ?? "Inicio"} al {to?.ToString("dd/MM/yyyy") ?? "Hoy"}";
-        var headers = new[] { "Fecha", "Descripción", "Categoría", "Monto", "Método de pago", "Nota" };
+        var headers = new[] { "Fecha", "Descripción", "Categoría", "Monto", "Método de pago", "Nota", "Caja de salida" };
         for (var index = 0; index < headers.Length; index++) sheet.Cell(4, index + 1).Value = headers[index];
         StyleHeader(sheet.Range(4, 1, 4, headers.Length));
 
@@ -169,6 +169,7 @@ public sealed class ClosedXmlReportService(ISaleRepository sales, IProductReposi
             sheet.Cell(row, 4).Value = expense.Amount;
             sheet.Cell(row, 5).Value = PaymentLabel(expense.PaymentMethod);
             sheet.Cell(row, 6).Value = expense.Note;
+            sheet.Cell(row, 7).Value = expense.PaymentMethod == PaymentMethod.Cash ? expense.Station : "";
             row++;
         }
         if (row == 5) sheet.Cell(5, 1).Value = "No hay gastos en el periodo seleccionado.";

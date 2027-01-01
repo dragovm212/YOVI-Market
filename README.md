@@ -1,6 +1,14 @@
-# YOVI Market 2.5.3
+# YOVI Market 2.6.0
 
-[Descargar el instalador de Windows x64](https://github.com/dragovm212/YOVI-Market/releases/latest) · [Requisitos de Windows](Instalar-Requisitos-YOVI-Market.cmd)
+[Windows x64](https://github.com/dragovm212/YOVI-Market/releases/download/v2.6.0/YOVI-Market-2.6.0-Setup.exe) · [YOVI Dueño para Android](https://github.com/dragovm212/YOVI-Market/releases/download/v2.6.0/YOVI-Dueno-0.1.0.apk) · [Instalación automática](https://github.com/dragovm212/YOVI-Market/releases/download/v2.6.0/Instalar-YOVI-Market.cmd) · [Requisitos de Windows](https://github.com/dragovm212/YOVI-Market/releases/download/v2.6.0/Instalar-Requisitos-YOVI-Market.cmd)
+
+### Novedades de 2.6.0
+
+- **Vender** admite varias presentaciones con stock compartido, venta en espera con F4, combos y devoluciones parciales.
+- **Caja y Resumen** incluyen arqueo por caja, ganancia neta y una referencia porcentual editable. Compras y kardex registran los movimientos de inventario.
+- Si falla la red, la caja consulta el cobro pendiente antes de volver a enviarlo. La principal administra los equipos vinculados.
+- **YOVI Dueño 0.1.0 para Android** permite al dueño consultar ventas y ganancias desde la red de la tienda. [Cómo enlazar el celular](YOVI-Movil/README.md).
+- Actualiza primero la principal y después las demás cajas. Haz un respaldo y resuelve los cobros pendientes antes de instalar.
 
 ### Novedades de 2.5.3
 
@@ -21,14 +29,14 @@
 
 - **Cobrar e imprimir.** En la aplicación para Windows, selecciona una vez la impresora y el papel de cada caja en Configuración. Al cobrar una venta confirmada, la aplicación la envía directamente a la impresora. Para elegir cuándo imprimir desactiva **Imprimir al cobrar**. En el navegador se mantiene el diálogo. Si falla el papel o la conexión, revisa la cola y reimprime desde Ventas sin repetir el cobro.
 - **Rollos de 58 y 80 mm.** El modo Windows pide el largo del recibo, sin cabeceras ni pies del navegador. Si el controlador usa una hoja fija, configura el rollo en Windows o elige por nombre una térmica ESC/POS compatible de 203 ppp y selecciona ESC/POS. Prueba el corte y el ancho con **Ver e imprimir prueba** antes de abrir la caja. La alimentación mínima depende del equipo.
-- La barra conserva Caja, Ventas, Productos, Inventario, Estadísticas y YOVI IA. **Gestión** agrupa Conteo, Compras, Proveedores, Precios, Gastos, Fiados, Reportes y Usuarios. Los permisos de cajero se mantienen.
+- La barra incluye Resumen, Vender, Ventas, Caja, Productos, Inventario y YOVI IA según tus permisos. **Gestión** agrupa Conteo, Compras, Proveedores, Precios, Gastos, Fiados, Estadísticas, Reportes y Usuarios.
 - **Avisos de tienda.** La campana reúne faltantes, stock al mínimo, vencimientos a 14 días y el producto presente en más ventas distintas de los últimos 60 minutos. Si no hubo ventas busca el líder de hoy o ayer. Ignora las anulaciones y resuelve empates por nombre. Se actualiza al vender y cada minuto con la ventana visible. Funciona en la red local sin Gemini.
 - En **Configuración → Gemini**, los administradores con clave pueden elegir **Permitir siempre** y activar la sugerencia diaria. Se envía un resumen limitado por usuario y estación al abrir Caja. La sugerencia de apertura se identifica con su hora, mientras que las cifras de la campana se actualizan durante el turno.
 
 ### Novedades de 2.4.0
 
 - **Ventas** suma todo el periodo, incluso si hay más de 100 recibos. Las anulaciones se cuentan aparte. Filtra por caja, fecha, forma de pago o estado. Busca un producto, código, cajero o cliente. Para reimprimir un recibo anterior, escribe su número completo con el prefijo V- y pulsa Enter.
-- **Caja** acepta `0,750*arroz` para agregar 750 g de un producto por kilo. **F8** completa el efectivo exacto pendiente y deja el cobro en tus manos. Si se pierde la confirmación, vuelve a la misma caja con el mismo usuario y pulsa **Confirmar cobro pendiente**. El sistema reutiliza el identificador original. Evita volver a cobrar al cliente.
+- **Vender** acepta `0,750*arroz` para agregar 750 g de un producto por kilo. **F8** completa el efectivo exacto pendiente y deja el cobro en tus manos. Si se pierde la confirmación, vuelve a la misma caja con el mismo usuario y pulsa **Confirmar cobro pendiente**. El sistema reutiliza el identificador original. Evita volver a cobrar al cliente.
 - **Inventario → Lista de compras** muestra el costo estimado de la reposición según el plazo de entrega. Puedes descargar la lista completa en Excel y ajustar cantidades y costos. Los productos sin costo quedan señalados y fuera del presupuesto hasta completar su precio. El último proveedor es una referencia. La lista no modifica el inventario ni registra pedidos.
 - **Configuración → Base de datos y respaldos** muestra el espacio usado, el espacio libre y el último respaldo. Puedes verificar una copia sin restaurar. Si la segunda carpeta falla, se conserva la copia principal y se vuelve a intentar con el último respaldo al revisar la programación. Los cambios de carpeta de respaldo se aplican en el momento. Mover o restaurar la base activa requiere reiniciar.
 
@@ -48,23 +56,50 @@
 ### Actualizar las cajas
 
 1. En la PC principal, crea un respaldo en **Configuración → Base de datos y respaldos**. Termina los cobros y sal de YOVI Market en ambas computadoras.
-2. Instala `YOVI-Market-2.5.3-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
+2. Instala `YOVI-Market-2.6.0-Setup.exe` en la misma carpeta y con el mismo usuario de Windows. Empieza por la principal y mantén el mismo modo de red en cada PC.
 3. Abre primero la principal y comprueba el inventario y las ventas anteriores. El programa genera una copia previa a la migración junto a la base de datos. Abre la otra caja y verifica que muestre el mismo catálogo.
 4. Las versiones deben coincidir entre cajas. El instalador lleva .NET 10 y, si falta WebView2, descarga su instalador desde Microsoft. En ese caso se necesita internet.
 
 ### Uso diario
 
 - Al abrir el sistema usa tu cuenta existente. Si no hay usuarios, crea al primer administrador en la principal. Elige un PIN de al menos 6 dígitos o una contraseña de 8 caracteres o más. Añade cajeros en **Usuarios**. La caja adicional solo tiene permisos de venta. El candado bloquea la sesión y **Caja → Cambiar mi clave** cambia tus credenciales.
-- Escribe un nombre o código y pulsa **Enter**. Si hay varias coincidencias, elige con las flechas y confirma con Enter. Usa **3*9071** para tres unidades, **F2** para buscar, **Esc** para limpiar y **F4** para efectivo. Asigna categorías en Productos o en la octava columna del Excel. La estrella marca favoritos.
+- Escribe un nombre o código y pulsa **Enter**. Si hay varias coincidencias, elige con las flechas y confirma con Enter. Usa `3*9071` para tres unidades, **F2** para buscar, **Esc** para limpiar, **F6** para ingresar el efectivo y **F8** para el importe exacto. Asigna categorías en Productos o en la octava columna del Excel. La estrella marca favoritos.
 - Confirma los abonos de Yape y Plin en la aplicación del banco. Los pagos históricos sin identificación siguen agrupados. Busca el código corto del recibo en Ventas para reimprimir. En Configuración selecciona 80 mm, 58 mm o una hoja.
 - **Estadísticas** consulta la PC principal cada tres segundos. Muestra las ventas válidas por hora o acumuladas, comparadas con ayer hasta la misma hora. Las ventas al fiado se registran una sola vez. Los abonos cuentan en el efectivo del cierre.
-- **Turno** permite abrir la caja con un fondo y cerrarla indicando el efectivo contado. El cálculo suma el fondo, las ventas en efectivo vigentes del turno y los abonos recibidos en esa PC. Se conservan cierres independientes por estación. Los retiros y gastos se concilian aparte. El cierre diario de Reportes reúne todas las cajas. Las ventas fuera de turno aparecen en el resumen diario.
+- **Caja → Abrir turno** registra el fondo inicial por estación. Abre el turno antes de cobrar desde Vender. Al terminar, cuenta el dinero del cajón incluido el fondo y elige **Cerrar turno**. La diferencia es el efectivo contado menos el esperado. Si cambió el saldo mientras contabas, actualiza antes de volver a cerrar.
+- El efectivo esperado suma el fondo inicial, las ventas en efectivo después del vuelto, los abonos de fiados y otros ingresos. Resta los gastos en efectivo, los retiros y las devoluciones en efectivo. Yape, Plin y tarjeta se muestran aparte. Una anulación completa devuelve el efectivo desde la caja original y conserva los arqueos cerrados.
+- En **Caja** el administrador registra ingresos o retiros con motivo. El dueño puede elegir otra caja abierta desde la PC principal. Cada estación abre y cierra su propio turno. En **Gestión → Gastos** y **Gestión → Fiados**, selecciona la caja de salida o abono. Un retiro del dueño no se registra también como gasto.
+- **Resumen** está reservado a la primera cuenta administradora en la PC principal. En **Gestión → Usuarios** se identifica como Dueño. El efectivo corresponde a los turnos abiertos. Las ventas vigentes del día incluyen fiados y excluyen anulaciones. Un abono no vuelve a sumar ventas. Los pedidos en espera se cuentan en todas las cajas y se retoman en su caja y usuario originales.
+- **Resumen → Editar %** ajusta la referencia de los dueños, inicialmente el 20 % de las ventas del día. La ganancia bruta descuenta de las ventas el costo histórico por línea. La neta también descuenta gastos y mermas. En **Inventario → Ajustar stock** elige Merma para registrar la pérdida al costo de ese momento. Una corrección de conteo no se trata como merma.
 - **Productos** permite elegir unidad o kilo al crear cada artículo. Las fichas anteriores se conservan por unidad. Para un nuevo artículo a granel, usa precio por kg y hasta tres decimales de peso. Para imprimir una etiqueta, genera un EAN-13 de uso interno, guarda y pulsa **Etiqueta**.
-- El campo de vencimiento de la ficha indica la fecha más próxima. Compras conserva las fechas de cada ingreso. Revisa la fecha de la ficha cuando agotes un lote. El filtro de vencimientos muestra los próximos 30 días y los artículos vencidos con existencias.
-- En **Punto de venta**, pulsa **Pausar** para atender al siguiente cliente. Las ventas pausadas quedan en el perfil local de esa caja y usuario. El stock se valida al retomar y al cobrar. Los botones frecuentes se basan en ventas previas de ese perfil.
+- La ficha del producto muestra la fecha más próxima con stock. Cuando hay varios lotes, edita las fechas en **Inventario → Kardex**. El filtro del catálogo muestra los próximos 30 días y los artículos vencidos con existencias.
+- En **Punto de venta**, pulsa **F4** o **Pausar** para atender a otro cliente. La base de la tienda guarda los productos, presentaciones, cantidades y descuento para esa caja y usuario. El pago se ingresa al cobrar. La pausa no reserva mercadería ni mueve efectivo.
+- Con el carrito vacío, pulsa **F4** o **En espera** y elige **Retomar**. Revisa los precios y las existencias antes de cobrar. Si cambias el pedido, pulsa **F4** para volver a guardarlo. Los pedidos de versiones anteriores aparecen como **En esta PC** hasta que los retomes. Los botones frecuentes se basan en ventas previas de ese perfil.
 - Una oferta porcentual se aplica hasta su último día, inclusive. **Descuento** indica soles adicionales a restar al total. En **Mixto**, escribe lo pagado por tarjeta y billetera y después el efectivo recibido. Yape o Plin se registran manualmente.
 - En **Fiado**, identifica al cliente. En **Fiados** registra los abonos de efectivo por venta. Los reportes incluyen la venta original una sola vez. Una venta con abonos registrados queda protegida contra anulación.
 - **Compras** suma al stock y adopta el nuevo costo unitario. El historial de precios registra los cambios del precio base. En **Reportes** consulta el día, la semana o el mes y los importes vendidos por producto.
+
+### Compras y kardex (etapa 4 en desarrollo local)
+
+1. En **Inventario → Compras**, selecciona el proveedor y escribe su número de documento si lo tienes. Cada número se admite una sola vez por proveedor. Si vas a registrar dos lotes del mismo producto en el mismo documento, agrega una línea por lote.
+2. Busca el producto por nombre o código. Indica unidades sueltas o kilos, costo por unidad o kilo, lote y vencimiento. Lote y fecha son opcionales. Pulsa **+ Agregar** por cada línea. Revisa el total y confirma **Registrar compra**. Cada comprobante admite hasta 100 líneas. Si pierdes la conexión al confirmar, usa **Reintentar compra** en la misma pestaña para verificar la operación. Si cerraste la pestaña, revisa el historial antes de repetirla.
+3. La recepción actualiza el stock y el costo del producto. Para ventas y mermas posteriores se usa el último costo registrado, incluso si quedan lotes anteriores. Si hay varias líneas del mismo producto prevalece la última. Recibir mercadería no registra un gasto ni un pago de caja. Si pagas desde la caja, registra el movimiento de dinero por separado.
+4. Pulsa el producto en **Historial de compras** o entra en **Inventario → Kardex**. Elige fechas y pulsa **Consultar**. El saldo inicial, entradas, salidas y saldo final incluyen todos los movimientos del periodo en todas las cajas. El filtro de movimiento cambia el detalle y la descarga Excel. Los lotes muestran siempre el stock actual. El kardex y sus costos requieren permisos de administración.
+5. En **Lotes actuales**, corrige una fecha o registra una **Merma** con cantidad y motivo. Al vender, YOVI descuenta primero el lote que vence antes y deja al final los lotes sin fecha. Ordena la mercadería de la misma forma y retira los productos vencidos físicamente. Las alertas de fecha no impiden el cobro. Al anular una venta nueva se restituyen las cantidades a los lotes que se descontaron.
+6. Para el stock anterior a esta etapa se conserva la fecha de la ficha como un solo saldo previo. Los saldos históricos se reconstruyen desde el stock y los movimientos existentes. Los costos y usuarios que no se guardaron aparecen en blanco o con un guion.
+
+Para practicar en Windows desde el proyecto, ejecuta **tests/Probar-Presentaciones.cmd**. Usa el usuario Demo y el PIN temporal que aparecen en consola. La prueba inicia una base aislada con un proveedor, diez botellas de agua (00123) y veinte kilos de arroz (777). Para finalizar, cierra la pestaña y pulsa Enter en la consola.
+
+### Combos, devoluciones y bienvenida (etapa 5 en desarrollo local)
+
+- **Productos → Combos** permite juntar de 2 a 20 productos distintos, por unidad o por kilo, y fijar un precio para el conjunto. Si al aplicar promociones los productos cuestan menos por separado, revisa el combo antes de volver a venderlo. Desactiva el combo y crea uno nuevo para cambiar su composición o precio.
+- En **Vender**, busca el combo por nombre o elige **Combos**. Puedes escribir `2*duo` y pulsar Enter. El carrito muestra las cantidades totales de los componentes. F4 pausa sin reservar existencias. Al cobrar, YOVI valida el stock conjunto de los combos, packs y productos sueltos. El recibo desglosa los componentes y el descuento.
+- **Ventas → Devolver** está disponible para administración. Elige una línea, la cantidad y el motivo. Pulsa **Revisar importe** y comprueba la distribución antes de confirmar. El reembolso se calcula según el importe cobrado, con sus descuentos. En pagos mixtos se reparte entre los medios originales. Si hay fiado se reduce la deuda hasta el saldo pendiente. Los pagos con tarjeta o billetera se devuelven por separado desde el medio correspondiente. YOVI registra la devolución y repone el inventario. Si un artículo ya no puede venderse, registra la merma del lote en el kardex.
+- **Ventas → Con devolución** permite revisar operaciones anteriores y abrir el recibo original. Los reportes ajustan la venta y el costo del día de la operación original. El efectivo sale del turno abierto en la caja de origen al registrar la devolución. Para cancelar lo restante utiliza **Anular**.
+- La **campana** muestra el último día con ventas, las pausas del usuario en la caja actual, los productos por revisar y la rotación de los últimos 28 días. Los más vendidos se ordenan por cantidad de tickets distintos. Los artículos nuevos también pueden figurar sin ventas. Solo el dueño ve el importe del último día en la bienvenida.
+- **YOVI IA → YOVI local** permite consultar la ganancia de la semana y preparar un borrador de pedido por proveedor sin internet. Se usa el último proveedor registrado cuando existe. Revisa las cantidades y el destinatario antes de enviar por tu cuenta.
+
+**Prueba aislada en Windows.** Abre `tests/Probar-Presentaciones.cmd` desde el proyecto y usa Demo con el PIN temporal de la consola. Busca `2*duo` en Vender. El total debe ser S/ 9.00 por dos botellas y un kilo de arroz. Pulsa F4, retoma la venta, pulsa F8 y cobra. En Ventas devuelve una botella. La devolución es S/ 2.70 y la venta ajustada queda en S/ 6.30. En el kardex deben quedar nueve botellas y diecinueve kilos de arroz. Cierra la pestaña y pulsa Enter en la consola para detener la demostración.
 
 ### Inventario y asistente de compras
 
@@ -87,9 +122,9 @@ El análisis local y la carga manual funcionan sin conexión a Google. El envío
 
 Si cambia la IP de la PC principal, la caja intenta encontrarla por el nombre de Windows guardado y comprueba su certificado. Las cajas emparejadas antes de la actualización aprenden ese nombre al conectar correctamente por primera vez con la versión 2. Si la red no resuelve el nombre, vuelve a emparejar con la nueva IPv4.
 
-Si se corta la red al cobrar, usa **Confirmar operación pendiente**. Se conserva el identificador original para evitar repetir un cobro. La PC principal debe estar disponible para confirmar ventas.
+Si se corta la red al cobrar, espera a que la caja consulte la operación. Si la venta ya existe, pulsa **Recuperar recibo**. Si aún no figura, **Confirmar cobro pendiente** reutiliza el identificador original.
 
-En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.5.3`, adjunta `YOVI-Market-2.5.3-Setup.exe` y genera el archivo con el argumento `-Version 2.5.3`.
+En **Configuración → Actualizaciones** puedes desactivar la búsqueda y descarga al inicio. El programa consulta la última publicación estable de `dragovm212/YOVI-Market` y verifica el SHA-256 del instalador. Pide confirmación al salir. Para futuras versiones usa una etiqueta como `v2.6.0`, adjunta `YOVI-Market-2.6.0-Setup.exe` y genera el archivo con el argumento `-Version 2.6.0`.
 
 ## Desarrollo
 
@@ -128,10 +163,10 @@ En Rider, selecciona **MiniMarket.Desktop** como proyecto de ejecución. Abre un
 Instala [Inno Setup](https://jrsoftware.org/isdl.php) y ejecuta este comando desde la raíz.
 
 ```powershell
-pwsh -File installer/build.ps1 -Version 2.5.3
+pwsh -File installer/build.ps1 -Version 2.6.0
 ```
 
-El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.5.3-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
+El script publica la aplicación con .NET incluido para Windows x64 y compila `outputs/YOVI-Market-2.6.0-Setup.exe`. El instalador ofrece accesos directos e inicio opcional con Windows. Los archivos de datos se guardan fuera de la carpeta de instalación.
 
 Si Inno Setup está en otra carpeta, indica `-InnoCompiler "C:\Ruta\ISCC.exe"`. Puedes incluir un instalador de WebView2 firmado por Microsoft con `-WebViewInstaller`. Para preparar una compilación sin descargar los paquetes del runtime, `-LocalDotnetRuntime` permite empaquetar una instalación x64 local de .NET 10 con los runtimes Core, Desktop y ASP.NET Core.
 
@@ -147,20 +182,46 @@ En **MiniMarket.Desktop → Configuración**, elige la impresora de recibos. Par
 
 En **Punto de venta**, revisa los indicadores y pasa el cursor por uno para ver el motivo. Desconecta y reconecta el lector para comprobar el cambio de estado. La impresora informa los estados que publica su controlador a Windows. Si indica un error al cobrar, la venta queda guardada y el recibo se puede recuperar desde Ventas. En un navegador sin la aplicación de escritorio los indicadores quedan en gris.
 
+### Consultar el negocio desde Android
+
+[YOVI Dueño](YOVI-Movil/README.md) permite al primer administrador consultar ventas, ganancias, efectivo y alertas en la red de la tienda. En **Configuración → Red local** de la PC principal usa **Enlazar celular del dueño**. El perfil móvil es de solo lectura y se puede revocar de forma independiente. Las cajas de venta conservan sus permisos de cajero.
+
 ### Usar varias cajas en la red local
 
 1. Conecta las PC a la misma red privada de Windows. Ejecuta **MiniMarket.Desktop** en cada una.
-2. En **Configuración → Red local**, selecciona **PC principal** en la computadora que guarda SQLite. Pulsa **Aplicar y reiniciar**. Vuelve a Configuración, anota la IPv4 y genera un código de un solo uso. Vence en cinco minutos.
-3. En la otra PC, selecciona **Caja adicional** y aplica el cambio. En la misma sección escribe la IPv4 anterior y pega el código completo. Pulsa **Emparejar y reiniciar**. Genera un código nuevo para cada caja.
+2. En **Configuración → Red local**, selecciona **PC principal** en la computadora que guarda SQLite. Pulsa **Aplicar y reiniciar**. Vuelve a Configuración, anota la IPv4 y pulsa **Enlazar nueva caja**. Cada código admite un solo uso, vence en cinco minutos y sustituye al anterior.
+3. En la otra PC, selecciona **Caja adicional** y aplica el cambio. En la pantalla de enlace escribe la IPv4 y pega el código completo. Pulsa **Enlazar caja**. Tras el reinicio entra con el usuario y el PIN del cajero creados en la PC principal. Cada caja adicional se vincula una vez.
 4. Registra un producto en la principal y comprueba que aparezca en la caja adicional. Vende desde una caja y observa cómo cambia el stock en la otra. Para probar una caída, cierra la principal entre ventas y comprueba que en la caja adicional aparezca el indicador rojo y se deshabilite **Cobrar**.
 
 La PC principal conserva la base SQLite y los respaldos. Las cajas adicionales envían las ventas por HTTPS al puerto TCP 17837, verifican el certificado de la principal con el código de emparejamiento y usan un token individual. La numeración incorpora la caja de origen. El escáner y la impresora se consultan localmente en cada PC.
 
-El instalador ofrece configurar el firewall de la PC principal con una regla entrante limitada al ejecutable, TCP 17837, perfil privado y subred local. Si ejecutas desde Rider o cambias el rol después de instalar, puede ser necesario que un administrador habilite esa misma regla para el ejecutable que lanzas. Los cortes durante el envío pueden dejar el resultado del cobro sin confirmar. En ese caso, revisa el Historial antes de volver a cobrar.
+El instalador ofrece configurar el firewall de la PC principal con una regla entrante limitada al ejecutable, TCP 17837, perfil privado y subred local. Si ejecutas desde Rider o cambias el rol después de instalar, puede ser necesario que un administrador habilite esa misma regla para el ejecutable que lanzas. Mantén YOVI abierto en la principal. La tienda puede vender sin internet mientras las cajas se comuniquen por la red local.
+
+#### Cuando falla la conexión
+
+- Si se corta la red interna, la caja adicional conserva el carrito y suspende los cobros. En la pantalla de acceso reintenta automáticamente cada cinco segundos después de un fallo. Al reiniciar la principal se pide el PIN otra vez.
+- Si cambió la dirección de la principal, en la pantalla de acceso abre **Revisar conexión** o entra en **Configuración → Red local**. Escribe la IP y pulsa **Verificar y guardar IP**. La caja comprueba el certificado y el número de estación antes de guardar la dirección.
+- Si se perdió la respuesta de un cobro, usa el mismo usuario y la misma caja. La consulta automática solo lee el estado. **Recuperar recibo** permite terminar una venta ya registrada. **Confirmar cobro pendiente** permite enviar la misma operación cuando todavía no figura en la principal. Ante una anulación o devolución, revisa el historial y cierra el pendiente. Evita crear otra venta o volver a pedir el pago.
+- Actualiza primero la principal y luego las demás cajas para disponer de la consulta de cobros. Con una principal anterior, el botón de reintento conserva el identificador original.
+- En **Configuración → Red local** de la principal pulsa **Actualizar** para consultar las cajas. El contacto reciente indica una conexión válida en los últimos 30 segundos. **Retirar acceso** invalida el enlace de esa estación. Para renovarlo, usa **Volver a enlazar** en la misma fila. El turno y el historial permanecen en la principal. Un borrador o un cobro sin confirmar solo está guardado en la PC donde se inició.
+- La credencial de la caja se protege con el perfil de Windows al guardar o abrir una configuración anterior. Si cambias de perfil, utiliza el código de renovación de la misma estación. Antes de cambiar de equipo o de modo, resuelve los cobros pendientes.
+
+#### API local de cajas, versión 1
+
+El cliente valida la huella SHA-256 del certificado de la principal antes de enlazar. El código contiene la huella y un secreto de un uso separados por un punto. Envía solo la segunda parte como `code` en JSON a `POST /api/lan/pair`. Para renovar un enlace incluye también `station` con la estación previa. Protege el token recibido y envíalo como Bearer por HTTPS al mismo servidor verificado. Inicia sesión con `POST /api/session/login` usando `name` y `password` y conserva la cookie de sesión. Una renovación exige iniciar sesión nuevamente. El token identifica el equipo y el PIN identifica al operador. Las cajas vinculadas tienen permisos de cajero.
+
+| Solicitud | Uso |
+| --- | --- |
+| `GET /api/session` | Detectar compatibilidad mediante `registerApi` y conocer la estación. |
+| `GET /api/v1/register` | Consultar versión, rol efectivo, hora del servidor y rutas de catálogo, turno y cobro. |
+| `POST /api/v1/sales` | Mismos campos que el cobro de escritorio. Exige turno abierto, `requestId` UUID y `expectedTotal` en soles. El servidor comprueba el total. |
+| `GET /api/v1/sales/requests/{requestId}` | Consultar el UUID con guiones. Devuelve `missing`, `confirmed` con el recibo, `cancelled` o `refunded` para la estación y el operador actuales. |
+
+Guarda el UUID y el cuerpo antes del envío. En caso de interrupción consulta el estado. Un resultado `missing` puede coincidir con una solicitud aún en curso. Solo reintenta con el mismo UUID, el mismo cuerpo y la confirmación del cajero. La primera creación devuelve HTTP 201 y la repetición idéntica devuelve HTTP 200. Ante un conflicto HTTP 409 revisa la operación antes de continuar. La gestión de cajas, los respaldos y el acceso a SQLite permanecen en la PC principal.
 
 Para validar la navegación y el permiso de Gemini, compila la API en Release. Con Chrome y `playwright-core` disponibles para Node, ejecuta `node tests/navigation.cjs ruta/a/MiniMarket.API.dll`. La prueba utiliza una base temporal y simula las respuestas de Google. El script `tests/store-v2.ps1` valida los totales, el alcance, las fechas y las restricciones por rol.
 
-Para repetir la prueba de conexión, permisos y concurrencia en Windows, cierra MiniMarket y ejecuta `dotnet run --project tests/LanSmoke/LanSmoke.csproj`. La prueba usa una base temporal, TLS en loopback y los puertos locales de la aplicación.
+Para repetir la prueba de conexión, permisos y concurrencia en Windows con el SDK de .NET 10, ejecuta `tests\Probar-Red-Local.cmd` desde el proyecto. Se usan una base temporal, HTTPS local, puertos de prueba y una cola de impresión simulada. Con Node.js puedes probar la lógica de las pantallas mediante `node tests/lan-interface.cjs`.
 
 Como ampliación futura, un servicio central en internet podría sustituir el servidor LAN cuando existan tiendas en redes distintas. Requeriría autenticación administrada, base central y una política de conectividad. Una cola de ventas sin conexión también requeriría un diseño de reconciliación de stock y cobros.
 
@@ -207,7 +268,7 @@ npm run build
 
 Vite escribe la compilación en `src/MiniMarket.API/wwwroot/ui`. Vuelve a compilar y ejecutar `MiniMarket.Desktop`. En el menú aparece **Vista React** cuando la compilación está presente. Conserva la interfaz actual para Configuración, periféricos y cajas LAN mientras se termina de verificar la transición. Para desarrollo web, arranca primero la API desde su carpeta con `dotnet run --urls http://127.0.0.1:5075` y luego ejecuta `npm run dev` en `frontend`.
 
-En Productos puedes descargar una plantilla Excel, guardar los códigos como texto para conservar ceros y cargar el archivo completo. Si una fila falla, la importación se revierte. En Historial puedes anular una venta completa y devolver sus unidades al stock. El cierre diario compara lo contado con las ventas en efectivo vigentes al momento del cierre, según la fecha de Lima. Úsalo al acabar el día. Es un registro de conteo y excluye fondos de apertura y retiros. Los turnos por estación se administran desde Punto de venta.
+En Productos puedes descargar una plantilla Excel, guardar los códigos como texto para conservar ceros y cargar el archivo completo. Si una fila falla, la importación se revierte. En Historial puedes anular una venta completa y devolver sus unidades al stock. El historial de arqueos está en Caja. El botón Turno en Vender abre esa misma pantalla.
 
 Para verificar las funciones de tienda sobre una base temporal:
 

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using MiniMarket.Domain.Sales;
+using static MiniMarket.Domain.Sales.StoreMoney;
 using Microsoft.Extensions.Caching.Memory;
 using MiniMarket.Infrastructure.Persistence;
 using System.Globalization;
@@ -78,7 +80,7 @@ public static partial class Insights
             .Select(s => new { s.CreatedAtUtc, s.Number, s.Total, s.Subtotal, s.Card, s.Cash, s.Wallet, s.WalletKind, s.PaymentMethod }).ToListAsync(ct);
         var items = await (from item in db.SaleItems.AsNoTracking()
             join sale in periodSales on item.SaleId equals sale.Id where sale.Cancellation == null
-            select new { item.ProductId, item.ProductName, item.Quantity, item.ByWeight, item.LineTotal, item.UnitCost }).ToListAsync(ct);
+            select new { item.ProductId, item.ProductName, item.Quantity, item.UnitsPerPresentation, item.ByWeight, item.LineTotal, item.UnitCost }).ToListAsync(ct);
         var expenses = await db.Expenses.AsNoTracking().Where(e => e.CreatedAtUtc >= fromUtc && e.CreatedAtUtc < toUtc)
             .Select(e => new { e.Category, e.Amount, e.CreatedAtUtc }).ToListAsync(ct);
         var suppliers = await db.Suppliers.AsNoTracking().Select(v => new { v.Id, v.Name }).ToListAsync(ct);
@@ -90,7 +92,8 @@ public static partial class Insights
         var changes = await (from price in db.PriceChanges.AsNoTracking()
             join product in db.Products on price.ProductId equals product.Id
             where price.ChangedUtc >= fromUtc && price.ChangedUtc < toUtc orderby price.ChangedUtc descending
-            select new { product.Name, price.OldPrice, price.NewPrice, price.ChangedUtc }).ToListAsync(ct);
+            select new { Name = price.PresentationName == null ? product.Name : product.Name + " · " + price.PresentationName,
+                price.OldPrice, price.NewPrice, price.ChangedUtc }).ToListAsync(ct);
         var moves = await db.StockMovements.AsNoTracking().Where(m => m.CreatedAtUtc >= fromUtc && m.CreatedAtUtc < toUtc)
             .GroupBy(m => m.Type).Select(g => new { tipo = g.Key, cantidad = g.Count() }).ToListAsync(ct);
         var balances = await db.Sales.AsNoTracking().Where(s => s.Customer != null && s.Cancellation == null)
@@ -112,13 +115,16 @@ public static partial class Insights
         }
         // Group by product ID to keep different sizes and presentations distinct.
         var sold = items.GroupBy(x=>x.ProductId).Select(g => new {
-            id=g.Key, producto=g.First().ProductName, cantidad=g.Sum(x=>x.Quantity), unidad=g.First().ByWeight?"kg":"und",
-            importe=g.Sum(x=>x.LineTotal), costo=g.Sum(x=>x.UnitCost*x.Quantity)
+            id=g.Key, producto=g.First().ProductName, cantidad=g.Sum(x=>x.Quantity*x.UnitsPerPresentation), unidad=g.First().ByWeight?"kg":"und",
+            importe=g.Sum(x=>x.LineTotal), costo=Amount(g.Sum(x=>Cents(x.UnitCost*x.Quantity)))
         }).OrderByDescending(x=>x.importe).ToList();
         var ranking = sold.ToDictionary(x=>x.id);
         var sum = sales.Sum(s=>s.Total);
-        var costs = items.Sum(i=>i.Quantity*i.UnitCost);
+        var costs = Amount(items.Sum(i=>Cents(i.Quantity*i.UnitCost)));
         var spent = expenses.Sum(x=>x.Amount);
+        var waste = await db.StockMovements.Where(m => m.Type == Domain.Inventory.StockMovementType.Waste &&
+            m.CreatedAtUtc >= fromUtc && m.CreatedAtUtc < toUtc).SumAsync(m => m.WasteCents, ct);
+        var profit = new ProfitTotals(Cents(sum), Cents(costs), Cents(spent), waste);
         var paid = payments.GroupBy(p=>p.SaleId).ToDictionary(g=>g.Key,g=>g.Sum(p=>p.Amount));
         var outstanding = balances.Select(b=>b.Total-paid.GetValueOrDefault(b.Id)).Where(v=>v>0).ToList();
         var byVendor = purchases.ToLookup(p=>p.SupplierId);
@@ -136,7 +142,7 @@ public static partial class Insights
             corte=now.ToString("yyyy-MM-dd HH:mm"), desde=fromDay, hasta=toDay, moneda="PEN",
             ventas=new {
                 importe=sum, operaciones=sales.Count, anuladasExcluidas=voided, descuento=sales.Sum(s=>s.Subtotal-s.Total),
-                costoVendido=costs, utilidadBruta=sum-costs, resultadoEstimado=sum-costs-spent,
+                costoVendido=costs, utilidadBruta=Amount(profit.Gross), mermas=Amount(waste), resultadoEstimado=Amount(profit.Net),
                 efectivo=sales.Sum(s=>s.Cash), tarjetas=sales.Sum(s=>s.Card),
                 yape=sales.Where(s=>s.WalletKind=="Yape").Sum(s=>s.Wallet),
                 plin=sales.Where(s=>s.WalletKind=="Plin").Sum(s=>s.Wallet),
@@ -213,9 +219,15 @@ public static partial class Insights
             como total del catálogo, nunca el tamaño de una muestra. Los detalles de compras, productos, turnos, precios
             y categorías pueden estar recortados. No infieras ausencias desde selecciones. Si no hay historial, los pedidos
             solo cubren el mínimo. Respeta kg y unidades y la cantidad pedir. Separa lotes vencidos. La utilidad bruta
-            descuenta el costo de lo vendido y el resultado estimado también los gastos. No vuelvas a restar compras.
+            descuenta el costo de lo vendido y el resultado estimado también los gastos y mermas. Los retiros no son gastos. No vuelvas a restar compras.
             El saldo fiado es histórico a la fecha. Cobrar un fiado no genera otra venta. No confundas cobros con utilidad.
-            Para dudas del programa: Caja cobra y gestiona turnos, Ventas lista y reimprime, Productos edita precios,
+            Si piden redactar un pedido, prepara un borrador breve por proveedor, con cantidades, unidades y solicitud de precios.
+            No lo envíes ni digas que se registró. Si no sabes el proveedor, deja el destinatario en blanco.
+            Para sugerir promociones, excluye productos vencidos y separa los próximos a vencer. Explica el efecto en el margen.
+            Para dudas del programa: Vender cobra, Caja gestiona turnos, Ventas lista y reimprime, Productos edita precios,
+            Productos → Combos crea ofertas de varios productos. F4 pausa o retoma sin reservar stock. El administrador
+            entra en Ventas → Devolver para una devolución parcial, o Anular para toda la venta. El reembolso digital es manual.
+            Inventario → Kardex consulta movimientos y lotes, corrige fechas y registra mermas.
             Inventario ajusta, Conteo lee fotos y listas, Compras registra ingresos, Proveedores registra proveedores,
             Gastos registra egresos, Fiados gestiona abonos, Precios muestra cambios, Estadísticas y Reportes analizan,
             Usuarios administra cuentas. El engranaje abre Configuración para Gemini, red, impresora, escáner y respaldos.

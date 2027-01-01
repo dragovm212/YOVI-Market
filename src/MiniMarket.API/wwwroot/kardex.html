@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YOVI Market · Kardex</title>
+<script src="/js/appearance.js"></script>
+<link rel="stylesheet" href="/css/app-theme.css"><link rel="stylesheet" href="/css/store.css">
+<link rel="stylesheet" href="/css/modules.css"><link rel="stylesheet" href="/css/ledger.css">
+</head>
+<body class="general-page products-page">
+<header id="app-header" class="marketBar"></header>
+<div class="layout"><main class="ledger-page">
+  <div class="heading">
+    <div><h1>Kardex</h1><p>Entradas, salidas y saldos por producto en todas las cajas.</p></div>
+    <div class="stock-actions"><a href="/inventory.html">Inventario</a><a href="/store.html?view=purchases">Compras</a>
+    <button class="stock-go" id="excel" disabled>Descargar Excel</button></div>
+  </div>
+  <form class="stock-panel stock-filters" id="filterForm">
+    <label>Producto<input type="search" id="lookup" list="catalog" autocomplete="off" placeholder="Nombre o código" required></label>
+    <datalist id="catalog"></datalist>
+    <label>Desde<input type="date" id="from" min="2000-01-01"></label><label>Hasta<input type="date" id="to"></label>
+    <label>Movimiento<select id="kind"><option value="all">Todos</option><option value="in">Entradas</option>
+      <option value="out">Salidas</option><option value="purchase">Compras</option><option value="sale">Ventas</option>
+      <option value="waste">Mermas</option><option value="return">Anulaciones y devoluciones</option><option value="adjust">Ajustes y conteos</option></select></label>
+    <button class="stock-go" type="submit">Consultar</button>
+  </form>
+  <div id="ledgerStatus" role="status"></div>
+  <div id="book" hidden>
+    <section class="stock-panel">
+      <div class="stock-row"><div><h2 id="name"></h2><p id="stock"></p></div><span id="availability"></span></div>
+      <div class="stock-stats" id="stats"></div>
+      <details id="batchDetail"><summary id="batchCaption"></summary><div id="batches"></div></details>
+    </section>
+    <section class="stock-panel">
+      <div class="stock-row"><div><h2>Movimientos</h2><p id="scope"></p></div><span class="count-text" id="rowsCount"></span></div>
+      <div id="rows"></div>
+      <div class="stock-pager"><button id="prev">Anterior</button><span id="page"></span><button id="next">Siguiente</button></div>
+    </section>
+  </div>
+  <dialog id="lotDialog" aria-labelledby="lotTitle"><form id="lotForm">
+    <h2 id="lotTitle"></h2><p id="lotInfo"></p>
+    <label id="dateLabel">Vencimiento del lote<input type="date" id="expiry"></label>
+    <div id="wasteFields"><label>Cantidad<input id="qty" type="number" inputmode="decimal"></label>
+      <label>Motivo<input id="reason" maxlength="200" placeholder="Ej. Envase dañado"></label></div>
+    <div role="alert" id="lotError"></div>
+    <div class="stock-actions"><button type="button" id="cancelLot">Cancelar</button><button class="stock-go" id="applyLot" type="submit">Guardar</button></div>
+  </form></dialog>
+</main></div>
+<script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
+<script src="/js/stock-tools.js"></script><script src="/js/kardex.js"></script>
+</body></html>

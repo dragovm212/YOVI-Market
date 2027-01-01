@@ -6,7 +6,7 @@ public sealed class Expense
 {
     private Expense() { }
 
-    public Expense(string description, string category, decimal amount, PaymentMethod paymentMethod, string? note)
+    public Expense(string description, string category, decimal amount, PaymentMethod paymentMethod, string? note, string station = "P0001")
     {
         if (string.IsNullOrWhiteSpace(description)) throw new ArgumentException("Escribe una descripción para el gasto.", nameof(description));
         if (description.Trim().Length > 160) throw new ArgumentException("La descripción no puede superar 160 caracteres.", nameof(description));
@@ -18,12 +18,14 @@ public sealed class Expense
 
         Description = description.Trim();
         Category = category.Trim();
-        Amount = decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
+        Amount = StoreMoney.Amount(StoreMoney.Input(amount));
+        Station = station;
         PaymentMethod = paymentMethod;
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         CreatedAtUtc = DateTime.UtcNow;
     }
 
+    public string Station { get; private set; } = "P0001";
     public int Id { get; private set; }
     public string Description { get; private set; } = string.Empty;
     public string Category { get; private set; } = string.Empty;

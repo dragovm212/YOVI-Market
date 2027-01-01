@@ -13,8 +13,21 @@
 <input type="password" id="repeat" hidden autocomplete="off" maxlength="256" aria-label="Repite la clave" placeholder="Repite la clave">
 <div id="pad" class="pad"></div><button class="plain" id="submit">Ingresar</button>
 </form>
-<form id="pair" hidden><h2>Enlazar con la PC principal</h2><p>Si ya configuraste esta caja, comprueba la red local y pulsa Reconectar.</p>
-<input name="address" placeholder="IP de la PC principal" required><input name="code" placeholder="Código de vinculación" required><button class="solid">Enlazar caja</button></form>
+<section id="offlinePanel" hidden aria-live="polite">
+  <h2>Esperando a la PC principal</h2>
+  <p id="savedConnection"></p>
+  <p>Deja YOVI abierto en la principal y revisa el cable o el wifi. Volveremos a intentar la conexión automáticamente.</p>
+  <button class="plain" type="button" id="editConnection">Revisar conexión</button>
+</section>
+<form id="pair" hidden>
+  <h2 id="pairTitle">Enlazar con la PC principal</h2>
+  <p id="pairHelp">En la principal, abre Configuración → Red local. Genera un código para esta caja.</p>
+  <label>IP de la PC principal<input name="address" id="pairAddress" placeholder="192.168.1.20" autocomplete="off" required></label>
+  <button type="button" class="plain" id="testConnection" hidden>Verificar y guardar IP</button>
+  <label>Código de enlace<input name="code" placeholder="Código de un solo uso" autocomplete="off" required></label>
+  <button class="solid" id="linkButton">Enlazar caja</button>
+  <button class="plain" type="button" id="backToRetry" hidden>Volver a la reconexión</button>
+</form>
 <div id="pinMessage" role="alert">Verificando conexión…</div>
 </section>
 <section class="brand"><div id="pattern"></div><div class="halo"></div><div class="logo" role="img" aria-label="YOVI Market. Todo lo que necesitas, cerca de ti"></div></section>

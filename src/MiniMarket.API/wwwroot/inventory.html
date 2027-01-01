@@ -7,20 +7,20 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
-<link rel="stylesheet" href="/css/modules.css"></head>
+<link rel="stylesheet" href="/css/modules.css"><link rel="stylesheet" href="/css/ledger.css"></head>
 <body class="general-page inventory-page">
   <header id="app-header" class="marketBar"></header>
   <div class="layout">
     
     <main>
       <div class="breadcrumb">INICIO&nbsp; / &nbsp;INVENTARIO</div>
-      <div class="heading"><div><h1>Inventario</h1><div class="muted">Controla las existencias y consulta cada entrada y ajuste.</div></div><button class="secondary" onclick="location.assign('/assistant.html#reposicion')">Lista de compras</button><button class="primary" onclick="location.assign('/count.html')">Inventariar</button><button class="primary" id="newMovement">＋ Registrar movimiento</button></div>
+      <div class="heading"><div><h1>Inventario</h1><div class="muted">Controla las existencias y consulta cada entrada y ajuste.</div></div><div class="stock-actions"><a href="/store.html?view=purchases">Compras</a><a href="/kardex.html">Kardex</a><a href="/assistant.html#reposicion">Reposición</a><button class="primary" onclick="location.assign('/count.html')">Inventariar</button><button class="primary" id="newMovement">＋ Registrar movimiento</button></div></div>
       <section class="cards"><div class="card"><div class="card-label">Productos activos</div><div class="card-value" id="productCount">—</div></div><div class="card"><div class="card-label">Productos por reponer</div><div class="card-value" id="lowCount">—</div></div><div class="card"><div class="card-label">Existencias</div><div class="card-value" id="unitCount">—</div></div></section>
       <section class="panel"><div class="panel-heading"><div><h2>Existencias actuales</h2><div class="muted">Selecciona un producto para registrar una entrada o salida.</div></div></div><div class="toolbar"><div class="search"><input id="productSearch" type="search" placeholder="Buscar producto por nombre o código"></div><span class="pill" id="productPill">Cargando…</span></div><div class="table-wrap"><table><thead><tr><th>PRODUCTO</th><th>STOCK ACTUAL</th><th>STOCK MÍNIMO</th><th>ESTADO</th><th>ACCIÓN</th></tr></thead><tbody id="stockRows"></tbody></table></div></section>
-      <section class="panel"><div class="panel-heading"><div><h2>Historial de movimientos</h2><div class="muted">Últimos movimientos registrados en esta computadora.</div></div></div><div class="table-wrap"><table><thead><tr><th>FECHA Y HORA</th><th>PRODUCTO</th><th>MOVIMIENTO</th><th>MOTIVO</th></tr></thead><tbody id="movementRows"></tbody></table></div><div class="note">Los movimientos de stock inicial y los ajustes al editar productos también aparecen aquí.</div></section>
+      <section class="panel"><div class="panel-heading"><div><h2>Historial de movimientos</h2><div class="muted">Movimientos recientes de la tienda. Abre el kardex para revisar saldos y lotes.</div></div></div><div class="table-wrap"><table><thead><tr><th>FECHA Y HORA</th><th>PRODUCTO</th><th>MOVIMIENTO</th><th>MOTIVO</th></tr></thead><tbody id="movementRows"></tbody></table></div><div class="note">Los movimientos de stock inicial y los ajustes al editar productos también aparecen aquí.</div></section>
     </main>
   </div>
-  <div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Registrar movimiento</h2><div class="muted">El stock no puede quedar por debajo de cero.</div><form id="movementForm"><div class="form-grid"><div class="field full"><label for="productSelect">Producto *</label><select class="control" id="productSelect" required></select></div><div class="field"><label for="direction">Tipo *</label><select class="control" id="direction"><option value="1">Entrada de stock</option><option value="-1">Salida / corrección</option></select></div><div class="field"><label for="quantity">Cantidad *</label><input id="quantity" type="number" min="0.001" step="0.001" required></div><div class="field full"><label for="reason">Motivo *</label><input id="reason" maxlength="240" required placeholder="Ej. Compra al proveedor, producto dañado"></div></div><div class="message" id="formMessage"></div><div class="modal-actions"><button class="secondary" type="button" id="cancelButton">Cancelar</button><button class="primary" type="submit" id="saveButton">Guardar movimiento</button></div></form></section></div>
+  <div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Registrar movimiento</h2><div class="muted">Para recibir pedidos usa Compras. Las salidas se aplican por vencimiento. Puedes registrar una merma de un lote específico en Kardex.</div><form id="movementForm"><div class="form-grid"><div class="field full"><label for="productSelect">Producto *</label><select class="control" id="productSelect" required></select></div><div class="field"><label for="direction">Tipo *</label><select class="control" id="direction"><option value="1">Entrada de stock</option><option value="-1">Salida / corrección</option><option value="waste">Merma por daño o vencimiento</option></select></div><div class="field"><label for="quantity">Cantidad *</label><input id="quantity" type="number" min="0.001" step="0.001" required></div><div class="field full"><label for="reason">Motivo *</label><input id="reason" maxlength="240" required placeholder="Ej. Corrección de conteo o producto dañado"></div></div><div class="message" id="formMessage"></div><div class="modal-actions"><button class="secondary" type="button" id="cancelButton">Cancelar</button><button class="primary" type="submit" id="saveButton">Guardar movimiento</button></div></form></section></div>
   <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script>
     let products = [];
@@ -42,11 +42,11 @@
       document.querySelector('#unitCount').textContent = products.filter(p => !p.byWeight).reduce((sum, p) => sum + p.stock, 0) + ' und. · ' +
         Number(products.filter(p => p.byWeight).reduce((sum, p) => sum + p.stock, 0).toFixed(3)) + ' kg';
       document.querySelector('#productPill').textContent = `${visible.length} producto${visible.length === 1 ? '' : 's'}`;
-      document.querySelector('#stockRows').innerHTML = visible.length ? visible.map(p => `<tr><td><div class="product-name">${escapeHtml(p.name)}</div><div class="sub">${p.code ? `Código ${escapeHtml(p.code)}` : 'Sin código registrado'}</div></td><td class="${p.stock <= p.minimumStock ? 'stock-low' : ''}">${p.stock}${p.byWeight ? ' kg' : ''}</td><td>${p.minimumStock}${p.byWeight ? ' kg' : ''}</td><td>${p.stock <= p.minimumStock ? '<span class="badge">Por reponer</span>' : '<span class="badge good">Disponible</span>'}</td><td><button class="small" data-adjust="${p.id}">Ajustar stock</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">No hay productos que coincidan con la búsqueda.</td></tr>';
+      document.querySelector('#stockRows').innerHTML = visible.length ? visible.map(p => `<tr><td><div class="product-name">${escapeHtml(p.name)}</div><div class="sub">${p.code ? `Código ${escapeHtml(p.code)}` : 'Sin código registrado'}</div></td><td class="${p.stock <= p.minimumStock ? 'stock-low' : ''}">${p.stock}${p.byWeight ? ' kg' : ''}</td><td>${p.minimumStock}${p.byWeight ? ' kg' : ''}</td><td>${p.stock <= p.minimumStock ? '<span class="badge">Por reponer</span>' : '<span class="badge good">Disponible</span>'}</td><td><div class="stock-actions"><a href="/kardex.html?productId=${p.id}">Kardex</a><button class="small" data-adjust="${p.id}">Ajustar stock</button></div></td></tr>`).join('') : '<tr><td colspan="5" class="empty">No hay productos que coincidan con la búsqueda.</td></tr>';
       document.querySelector('#productSelect').innerHTML = products.map(p => `<option value="${p.id}">${escapeHtml(p.name)} · stock ${p.stock}${p.byWeight ? " kg" : ""}</option>`).join('');
     }
     function renderMovements(movements) {
-      document.querySelector('#movementRows').innerHTML = movements.length ? movements.map(m => `<tr><td>${moneyDate(m.createdAtUtc)}</td><td><div class="product-name">${escapeHtml(m.productName)}</div></td><td class="${m.quantityChange > 0 ? 'mov-positive' : 'mov-negative'}">${m.quantityChange > 0 ? '+' : ''}${m.quantityChange} ${products.find(p => p.id === m.productId)?.byWeight ? 'kg' : 'und.'}</td><td>${escapeHtml(m.reason)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">Aún no hay movimientos de inventario.</td></tr>';
+      document.querySelector('#movementRows').innerHTML = movements.length ? movements.map(m => `<tr><td>${moneyDate(m.createdAtUtc)}</td><td><div class="product-name">${escapeHtml(m.productName)}</div></td><td class="${m.quantityChange > 0 ? 'mov-positive' : 'mov-negative'}">${m.quantityChange > 0 ? '+' : ''}${m.quantityChange} ${products.find(p => p.id === m.productId)?.byWeight ? 'kg' : 'und.'}</td><td>${m.type === "Waste" ? "Merma · " : ""}${escapeHtml(m.reason)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">Aún no hay movimientos de inventario.</td></tr>';
     }
     const backdrop = document.querySelector('#modalBackdrop');
     function openModal(productId = null) { document.querySelector('#movementForm').reset(); document.querySelector('#formMessage').textContent = ''; if (productId) document.querySelector('#productSelect').value = productId; backdrop.classList.add('open'); }
@@ -59,10 +59,21 @@
       event.preventDefault();
       const productId = Number(document.querySelector('#productSelect').value);
       const quantity = Number(document.querySelector('#quantity').value);
-      const payload = { quantityChange: quantity * Number(document.querySelector('#direction').value), reason: document.querySelector('#reason').value.trim() };
-      const response = await fetch(`/api/inventory/products/${productId}/adjustments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!response.ok) { const error = await response.json().catch(() => ({})); document.querySelector('#formMessage').textContent = error.message || 'No se pudo registrar el movimiento.'; return; }
-      backdrop.classList.remove('open'); await loadInventory();
+      const direction = document.querySelector('#direction').value;
+      const waste = direction === 'waste';
+      const payload = { waste, quantityChange: waste ? -quantity : quantity * Number(direction), reason: document.querySelector('#reason').value.trim() };
+      const save = document.querySelector('#saveButton');
+      if (save.disabled) return;
+      if (waste && !confirm('¿Registrar la merma de ' + quantity + ' de ' + document.querySelector('#productSelect').selectedOptions[0].textContent + '? Se descontarán las existencias y su costo de la ganancia.')) return;
+      save.disabled = true;
+      try {
+        const response = await fetch('/api/inventory/products/' + productId + '/adjustments', { method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload) });
+        if (!response.ok) { const error=await response.json().catch(()=>({})); throw Error(error.message || 'Revisa el producto y su stock.'); }
+        backdrop.classList.remove('open');
+        await loadInventory();
+      } catch (error) {
+        document.querySelector('#formMessage').textContent = error instanceof TypeError ? 'No se confirmó el movimiento. Revisa el historial antes de repetirlo.' : error.message;
+      } finally { save.disabled = false; }
     });
     loadInventory().catch(error => { document.querySelector('#stockRows').innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(error.message)} Actualiza la página o inicia la API desde Rider.</td></tr>`; });
   </script>

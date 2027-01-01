@@ -62,14 +62,23 @@
           <button class="button" type="button" id="saveNetworkRole">Aplicar y reiniciar</button>
           <div id="networkPrimary" hidden>
             <p id="networkAddress"></p>
-            <button class="button" type="button" id="pairingCodeButton">Generar código de emparejamiento</button>
+            <button class="button" type="button" id="pairingCodeButton">Enlazar nueva caja</button>
+            <button class="button secondary" type="button" id="linkMobile" hidden>Enlazar celular del dueño</button>
             <label for="pairingCode" id="pairingCodeLabel" hidden>Código de un uso. Vence en 5 minutos.</label>
             <input id="pairingCode" readonly hidden>
+            <button id="copyNetworkCode" class="button secondary" type="button" hidden>Copiar código</button>
+            <div class="networkHeading">
+              <strong>Equipos vinculados</strong>
+              <button class="button secondary" type="button" id="refreshStations">Actualizar</button>
+            </div>
+            <div id="stationList"></div>
+            <small>El contacto reciente indica actividad en los últimos 30 segundos. El contador se reinicia al abrir YOVI.</small>
           </div>
           <form id="networkRegister" hidden>
             <label for="primaryAddress">Dirección IPv4 de la PC principal</label>
             <input id="primaryAddress" placeholder="192.168.1.20" required>
-            <label for="primaryCode">Código de la PC principal</label>
+            <button class="button secondary" type="button" id="verifyAddress">Verificar y guardar IP</button>
+            <label for="primaryCode">Código para renovar el enlace</label>
             <input id="primaryCode" autocomplete="off" required>
             <button class="button" type="submit">Emparejar y reiniciar</button>
           </form>

@@ -1,20 +1,21 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YOVI Market · Punto de venta</title><script src="/js/appearance.js"></script>
-<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/slip.css"><link rel="stylesheet" href="/css/modules.css"></head><body>
+<link rel="stylesheet" href="/css/store.css"><link rel="stylesheet" href="/css/touch.css"><link rel="stylesheet" href="/css/slip.css"><link rel="stylesheet" href="/css/modules.css">
+<link rel="stylesheet" href="/css/presentations.css?v=5"><link rel="stylesheet" href="/css/holds.css"></head><body>
 <div id="app">
 <header id="app-header" class="marketBar"></header>
 <main id="pos">
 <section class="paper ticket">
-<div class="ticketHead flex"><h2>Venta</h2><span id="cartCount"></span>
-<div class="flex buttons"><button id="shiftButton" class="plain">Turno</button><button id="hold" class="plain">Pausar</button>
-<button id="resume" class="plain">En pausa</button><button id="clearCart" class="iconbtn" aria-label="Vaciar carrito" title="Vaciar carrito" data-icon="trash"></button></div></div>
+<div class="ticketHead flex"><h2 id="saleHeading">Venta</h2><span id="cartCount"></span>
+<div class="flex buttons"><button id="shiftButton" class="plain">Turno</button><button id="hold" class="plain" aria-keyshortcuts="F4" disabled>Pausar · F4</button>
+<button id="resume" class="plain" disabled>En espera</button><button id="clearCart" class="iconbtn" aria-label="Vaciar carrito" title="Vaciar carrito" data-icon="trash"></button></div></div>
 <div class="line headings"><span>Producto</span><span>Cantidad</span><span>Precio</span><span>Importe</span><span></span></div>
 <div class="lines" id="cartLines"></div>
 <div class="payment checkout">
 <div class="totals">
 <div class="total"><span>Total a cobrar</span><b id="total"></b></div>
-<div class="paid"><label for="amountReceived">Recibido · F4</label><div><span>S/</span><input id="amountReceived" type="number" min="0" step=".01" placeholder="0.00" inputmode="decimal" aria-label="Recibido en efectivo"></div></div>
+<div class="paid"><label for="amountReceived">Recibido · F6</label><div><span>S/</span><input id="amountReceived" type="number" min="0" step=".01" placeholder="0.00" inputmode="decimal" aria-label="Recibido en efectivo" aria-keyshortcuts="F6"></div></div>
 <div class="back change-row"><span>Vuelto</span><b id="change"></b></div>
 <div id="cashless" hidden></div></div>
 <div class="extras">
@@ -56,7 +57,19 @@
 <label>Repite la clave<input name="again" required type="password" maxlength="256"></label>
 <div class="error"></div><button class="primary">Guardar</button><button type="button" id="cancelKey">Cancelar</button></form></dialog>
 <dialog class="store-dialog" id="posDialog"></dialog>
+<dialog class="store-dialog" id="holdPicker" aria-labelledby="holdTitle">
+  <header><h2 id="holdTitle">Ventas en espera</h2><button id="closeHolds" type="button">Cerrar · Esc</button></header>
+  <p id="holdHelp">Al retomar se revisan el stock y los precios. Los productos no quedan reservados.</p>
+  <div id="holdStatus" role="status"></div><div id="holdList"></div>
+</dialog>
+<dialog class="store-dialog" id="presentationPicker" aria-labelledby="pickerName">
+  <div class="picker-title">Elige una presentación</div>
+  <h2 id="pickerName"></h2><p class="picker-stock" id="pickerStock"></p>
+  <div id="presentationChoices"></div>
+  <div class="variant-heading"><small>Usa el número o las flechas y Enter</small>
+    <button type="button" id="closePicker">Cancelar · Esc</button></div>
+</dialog>
 <script src="/js/market-art.js"></script><script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
 <script src="/js/slip.js"></script>
 <script src="/js/desktop-devices.js"></script><script src="/js/pos-devices.js"></script>
-<script src="/js/checkout.js"></script></body></html>
+<script src="/js/holds.js"></script><script src="/js/checkout.js"></script></body></html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>YOVI Market · Caja y arqueo</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+  <link rel="stylesheet" href="/css/store.css">
+  <link rel="stylesheet" href="/css/modules.css">
+  <link rel="stylesheet" href="/css/finance.css">
+</head>
+<body class="general-page finance">
+<header id="app-header" class="marketBar"></header>
+<div class="layout"><main>
+  <div class="fin-top">
+    <div><h1>Caja y arqueo</h1><p id="period">Consultando la tienda…</p></div>
+    <div class="fin-actions"><label id="switchRow" hidden><select id="switch" aria-label="Elegir caja"></select></label><a href="/pos.html" class="soft">Volver a vender</a><button id="reload" class="soft" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a9 9 0 1 0-3 8 M21 4v7h-7"/></svg>Actualizar</button></div>
+  </div>
+  <div id="notice" role="status"></div>
+  <div id="shiftBody" hidden>
+    <div class="fin-panel fin-row current">
+      <div><span id="state" class="eyebrow"></span><div id="expected" class="main-value"></div><p id="operator"></p></div>
+      <div class="fin-actions">
+        <button class="soft" id="income" hidden>+ Ingreso</button>
+        <button class="soft" id="withdrawal" hidden>− Retiro</button>
+        <button class="positive" id="shiftAction" hidden></button>
+      </div>
+    </div>
+    <div id="breakdown" class="fin-split">
+      <section class="fin-panel">
+        <div class="fin-row"><h2>Efectivo del turno</h2><a href="/expenses.html" id="expensesLink" hidden>Gastos</a></div>
+        <div class="ledger" id="cashRows"></div>
+      </section>
+      <section class="fin-panel">
+        <h2>Otros medios de pago</h2><div id="methods" class="ledger"></div>
+        <p>Estos importes se muestran aparte del efectivo. Los retiros del dueño no cuentan como gastos.</p>
+      </section>
+    </div>
+    <section class="fin-panel"><h2>Ingresos y retiros</h2><div id="movements"></div></section>
+    <section class="fin-panel"><h2>Historial de arqueos</h2><div id="history"></div></section>
+  </div>
+</main></div>
+<dialog id="editor" aria-labelledby="editTitle">
+  <form id="editForm">
+    <div class="fin-row"><h2 id="editTitle"></h2><button class="soft" id="cancel" type="button" aria-label="Cerrar">✕</button></div>
+    <p id="editInfo"></p>
+    <label><span id="valueLabel"></span><input id="value" inputmode="decimal" type="number" required min="0" step=".01" max="999999999"></label>
+    <label id="reasonRow" hidden>Motivo<input id="reason" maxlength="160" autocomplete="off" placeholder="Escribe el motivo del movimiento"></label>
+    <div id="preview" aria-live="polite"></div>
+    <div id="editError" role="alert"></div>
+    <button id="commit" class="positive" type="submit">Guardar</button>
+  </form>
+</dialog>
+<script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
+<script src="/js/finance.js"></script><script src="/js/register.js"></script>
+</body></html>

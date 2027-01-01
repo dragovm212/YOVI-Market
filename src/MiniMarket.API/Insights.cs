@@ -92,13 +92,13 @@ public static partial class Insights
         var lines = await (from item in db.SaleItems.AsNoTracking()
                            join sale in db.Sales on item.SaleId equals sale.Id
                            where sale.Cancellation == null && sale.CreatedAtUtc >= start && sale.CreatedAtUtc < today
-                           select new { item.ProductId, item.Quantity, item.LineTotal, item.UnitCost }).ToListAsync(ct);
-        var quantities = lines.GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+                           select new { item.ProductId, item.Quantity, item.UnitsPerPresentation, item.LineTotal, item.UnitCost }).ToListAsync(ct);
+        var quantities = lines.GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity * x.UnitsPerPresentation));
         var soldToday = (await (from item in db.SaleItems.AsNoTracking()
                                 join sale in db.Sales on item.SaleId equals sale.Id
                                 where sale.Cancellation == null && sale.CreatedAtUtc >= today
-                                select new { item.ProductId, item.Quantity }).ToListAsync(ct))
-            .GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+                                select new { item.ProductId, item.Quantity, item.UnitsPerPresentation }).ToListAsync(ct))
+            .GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity * x.UnitsPerPresentation));
         var gross = lines.Sum(x => x.LineTotal);
         var cost = lines.Sum(x => x.UnitCost * x.Quantity);
         var value = rows.Where(x => x.CreatedAtUtc >= today).Sum(x => x.Total);

@@ -95,6 +95,21 @@
    const q=normalize(question), inv=f.inventarioActual, v=f.ventas;
    const period=f.desde===f.hasta?f.desde:f.desde+' a '+f.hasta;
    const amount=money;
+   if(/\b(como|donde|ayuda)\b/.test(q)){
+     if(/devol|devuel|reembol/.test(q))return 'En Ventas, busca el recibo y elige Devolver. Indica el producto, la cantidad y el motivo. Revisa el importe antes de confirmar. Para devolver toda la venta usa Anular. Se necesita un administrador.';
+     if(/combo/.test(q))return 'En Productos → Combos elige dos o más productos, define las cantidades y el precio. En Vender busca el combo por su nombre. Cada producto usa su propio stock.';
+     if(/paus|espera|f4/.test(q))return 'Pulsa F4 con productos para pausar. Con el carrito vacío pulsa F4 otra vez para elegir la venta. El stock solo se descuenta al cobrar.';
+   }
+   if(/redact|prepara|escrib|arma/.test(q)&&/pedido|proveedor/.test(q)){
+     const orders=new Map();
+     for(const p of report.plans.filter(p=>p.order>0)){
+       const key=p.lastSupplier||'Proveedor por elegir';
+       if(!orders.has(key))orders.set(key,[]);
+       orders.get(key).push(p.order+unit(p)+' de '+p.name);
+     }
+     if(!orders.size)return 'Con los mínimos y las ventas actuales no hay cantidades sugeridas para pedir.';
+     return Array.from(orders,([name,rows])=>name+'\nBuenos días. Quisiera pedir '+rows.join(', ')+'. ¿Me confirma los precios y la fecha de entrega? Gracias.').join('\n\n')+'\n\nBorrador para revisar. No se envió ningún mensaje.';
+   }
    if(/proveedor|compras|cuanto compre/.test(q)){
      const suppliers=f.compras.proveedores.filter(p=>p.ingresos).sort((a,b)=>b.importe-a.importe);
      return 'Compras: '+amount(f.compras.total)+' en '+f.compras.ingresos+' ingresos.\nProveedores: '+
@@ -103,7 +118,7 @@
    if(/gast|egreso/.test(q))return 'Gastos: '+amount(f.gastos.total)+' en '+f.gastos.cantidad+(f.gastos.cantidad===1?' registro':' registros')+'.\nPor categoría: '+
      (f.gastos.porCategoria.slice(0,5).map(g=>g.categoria+' · '+amount(g.importe)).join(', ')||'Sin movimientos.');
    if(/fiad|deuda|por cobrar|abono/.test(q))return 'Pendiente actual: '+amount(f.fiados.saldoActual)+' en '+f.fiados.pendientes+' ventas.\nCobrado en el periodo: '+amount(f.fiados.cobradoPeriodo);
-   if(/margen|utilidad|gananc/.test(q))return 'Utilidad bruta: '+amount(v.utilidadBruta)+' tras descontar el costo de lo vendido.\nResultado estimado: '+amount(v.resultadoEstimado)+' después de gastos.';
+   if(/margen|utilidad|gananc|cuanto gane|cuanto he ganado/.test(q))return 'Utilidad bruta: '+amount(v.utilidadBruta)+' tras descontar el costo de lo vendido.\nResultado estimado: '+amount(v.resultadoEstimado)+' después de gastos y mermas.';
    if(/yape|plin|tarjeta|efectivo/.test(q))return 'Pagos de ventas: Yape '+amount(v.yape)+', Plin '+amount(v.plin)+', efectivo '+amount(v.efectivo)+', tarjetas '+amount(v.tarjetas)+', otras billeteras '+amount(v.otrasBilleteras)+'.\nFiados: '+amount(v.fiado);
    if(/turno|caja/.test(q))return 'Turnos: '+f.cantidadTurnos+' en el periodo.\nVentas por caja: '+(v.porCaja.map(c=>c.caja+' · '+amount(c.ventas)).join(', ')||'Sin ventas.');
    if(/hora/.test(q)){
@@ -189,7 +204,7 @@
    const question=$('question').value.trim();
    if(!question||busy||!report)return;
    if(!$('lead').checkValidity()){location.hash='reposicion';$('lead').reportValidity();return}
-   const cloud=$('engine').value==='gemini',source=cloud?'Gemini':'YOVI local';
+   let cloud=$('engine').value==='gemini',source=cloud?'Gemini':'YOVI local';
    const mode=policy.read();
    if(cloud&&mode==='local'){choose();return}
    const selection=dates();
@@ -204,8 +219,18 @@
      renderAdvice($('reply'),question,'Consultando…','waiting',source);
      let answer;
      if(cloud){
-       const reply=await storeApi('insights/chat',{snapshot:data.snapshot,consent:true});
-       answer=reply.advice||'Sin respuesta. Inténtalo de nuevo.';
+       try{
+         const reply=await storeApi('insights/chat',{snapshot:data.snapshot,consent:true},AbortSignal.timeout(35000));
+         if(!reply.advice)throw Error('Gemini no dio una respuesta.');
+         answer=reply.advice;
+       }catch(err){
+         if(policy.read()!==mode)throw err;
+         await load();
+         if(!report)throw err;
+         const notice=err.name==='TimeoutError'||err instanceof TypeError?'No se pudo conectar con Gemini.':err.message;
+         answer=notice+' Se usó el análisis local de YOVI.\n\n'+localAnswer(question,facts);
+         source='YOVI local';cloud=false;
+       }
      }else{
        await load();
        answer=localAnswer(question,facts);

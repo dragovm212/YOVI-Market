@@ -1,4 +1,4 @@
-name: Publicar YOVI Market para Windows
+name: Publicar YOVI Market para Windows y Android
 on:
   push:
     branches: [main]
@@ -32,9 +32,18 @@ jobs:
             if (!$code) { throw "Falta el comando de instalación en $cmd" }
             $null = [scriptblock]::Create(($code -join ' '))
           }
+          $apk = 'YOVI-Movil/distribucion/YOVI-Dueno-0.1.0.apk'
+          if ((Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash -ne '907F14CF1E8401C672A5AC66FA82FE35194A42C9B5C1C833F79522F29D1DFE7A') {
+            throw 'El APK no coincide con la compilación firmada de YOVI Dueño.'
+          }
+          [xml]$desktop = Get-Content src/MiniMarket.Desktop/MiniMarket.Desktop.csproj -Raw
+          if ($desktop.Project.PropertyGroup.Version -ne '2.6.0') { throw 'Verifica la versión del escritorio.' }
+          if (!(Select-String -LiteralPath Instalar-YOVI-Market.cmd -SimpleMatch 'YOVI-Market-2.6.0-Setup.exe' -Quiet)) {
+            throw 'El CMD apunta a otro instalador.'
+          }
           $versions = gh release list --limit 100 --json tagName | ConvertFrom-Json
           if ($LASTEXITCODE) { throw 'No se pudo consultar GitHub Releases' }
-          $exists = @($versions.tagName) -contains 'v2.5.3'
+          $exists = @($versions.tagName) -contains 'v2.6.0'
           "exists=$exists" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v4
         if: steps.release.outputs.exists != 'True'
@@ -46,6 +55,10 @@ jobs:
         run: |
           dotnet build tests/LanSmoke/LanSmoke.csproj -c Release
           if ($LASTEXITCODE) { throw 'No se pudo compilar' }
+          dotnet run --project tests/LanSmoke/LanSmoke.csproj -c Release --no-build
+          if ($LASTEXITCODE) { throw 'Falló la prueba de cajas y del dueño' }
+          node tests/lan-interface.cjs
+          if ($LASTEXITCODE) { throw 'Falló la interfaz de red' }
           $api = (Get-ChildItem src/MiniMarket.API/bin/Release/*/MiniMarket.API.dll | Select-Object -First 1).FullName
           ./tests/store-v2.ps1 -Dotnet (Get-Command dotnet.exe).Source -ApiDll $api
       - name: Empaquetar instalador
@@ -58,23 +71,35 @@ jobs:
             if ($LASTEXITCODE) { throw 'No se pudo preparar Inno Setup' }
             $compiler = Get-ChildItem "${env:ProgramFiles(x86)}/Inno Setup */ISCC.exe","$env:ProgramFiles/Inno Setup */ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           }
-          ./installer/build.ps1 -Version 2.5.3 -InnoCompiler $compiler.FullName
-      - name: Publicar versión 2.5.3
+          ./installer/build.ps1 -Version 2.6.0 -InnoCompiler $compiler.FullName
+      - name: Publicar Windows y Android
+        if: steps.release.outputs.exists != 'True'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ("${{ steps.release.outputs.exists }}" -eq "True") {
-            gh release upload v2.5.3 Instalar-YOVI-Market.cmd --clobber
-            if ($LASTEXITCODE) { throw "No se pudo actualizar el CMD" }
-          } else {
-            gh release create v2.5.3 outputs/YOVI-Market-2.5.3-Setup.exe Instalar-Requisitos-YOVI-Market.cmd Instalar-YOVI-Market.cmd --target "$env:GITHUB_SHA" --title "YOVI Market 2.5.3" --notes "Windows x64. Recibo directo en la Epson TM-T20III con rollo de 80 mm. Selecciona Automático y verifica el recibo de efectivo. Haz un respaldo y actualiza primero la PC principal."
-            if ($LASTEXITCODE) { throw "No se pudo publicar el instalador" }
-          }
-          $release = gh release view v2.5.3 --json assets,url | ConvertFrom-Json
-          $release.url
-          foreach ($name in 'YOVI-Market-2.5.3-Setup.exe','Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
+          $notes = @"
+          Windows x64 · YOVI Market 2.6.0
+          Presentaciones con stock compartido, ventas en espera con F4, combos y devoluciones parciales. Incluye arqueo por caja, resumen del dueño, compras, kardex y recuperación de cobros tras un corte de red.
+
+          Android 8 o posterior · YOVI Dueño 0.1.0
+          Consulta de ventas y ganancias en la red de la tienda. Desde la PC principal, entra con la cuenta del dueño y abre Configuración → Red local → Enlazar celular del dueño.
+
+          Haz un respaldo, resuelve los cobros pendientes y cierra las cajas antes de instalar. Actualiza primero la principal y después las demás. Para instalar Windows usa el EXE o Instalar-YOVI-Market.cmd. El CMD de requisitos se ofrece por separado.
+          "@
+          gh release create v2.6.0 outputs/YOVI-Market-2.6.0-Setup.exe YOVI-Movil/distribucion/YOVI-Dueno-0.1.0.apk Instalar-Requisitos-YOVI-Market.cmd Instalar-YOVI-Market.cmd --target "$env:GITHUB_SHA" --latest --title "YOVI Market 2.6.0 y YOVI Dueño 0.1.0" --notes "$notes"
+          if ($LASTEXITCODE) { throw 'No se pudo publicar la versión' }
+      - name: Verificar los archivos y la versión que consultan las cajas
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $release.tag_name -ne 'v2.6.0') { throw 'No se detectó la nueva versión estable.' }
+          foreach ($name in 'YOVI-Market-2.6.0-Setup.exe','YOVI-Dueno-0.1.0.apk','Instalar-Requisitos-YOVI-Market.cmd','Instalar-YOVI-Market.cmd') {
             $asset = $release.assets | Where-Object name -eq $name
-            if (!$asset -or !$asset.size) { throw "No se encontró el archivo $name" }
-            Write-Output "$name $($asset.size) $($asset.url)"
+            if (!$asset -or !$asset.size -or $asset.digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "Falta verificar $name" }
+            $file = if ($name.EndsWith('.exe')) { "outputs/$name" } elseif ($name.EndsWith('.apk')) { "YOVI-Movil/distribucion/$name" } else { $name }
+            if ((Test-Path $file) -and $asset.digest -ne "sha256:$((Get-FileHash $file -Algorithm SHA256).Hash)") { throw "Contenido distinto para $name" }
+            Write-Output "$name $($asset.size) $($asset.browser_download_url)"
           }

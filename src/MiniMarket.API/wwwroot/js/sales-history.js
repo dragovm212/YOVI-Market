@@ -31,11 +31,12 @@
    const station=s.number.split('-').length>=3?s.number.split('-')[1]:'Local';
    const method=s.paymentMethod===3?s.walletKind||'Yape / Plin':methodName[s.paymentMethod]+(s.walletKind?' · '+s.walletKind:'');
    const receipt='<b>'+code(s.id)+'</b>'+(s.cancelled?'<span class="cancelled">Anulada</span>':'');
-   const cancel=s.cancelled||session.cashier?'':' <button class="small danger" data-cancel-sale="'+s.id+'">Anular</button>';
+   const partial=session.cashier||s.cancelled&&!s.refunded?'':'<button class="small" data-return="'+s.id+'">'+(s.cancelled?'Ver devoluciones':'Devolver')+'</button>';
+   const cancel=s.cancelled||session.cashier?'':' <button class="small danger" data-cancel-sale="'+s.id+'" data-refund="'+Number(s.cash||0)+'" data-station="'+esc(station)+'">Anular</button>';
    const more=s.quantity>1?' y '+(s.quantity-1)+' más':'';
-   return '<tr><td>'+receipt+'<div class="sub">Caja '+esc(station)+'</div></td><td>'+dateText.format(new Date(s.createdAtUtc))+
+   return '<tr><td>'+receipt+(s.refunded?'<div class="sub refunded">Con devolución</div>':'')+'<div class="sub">Caja '+esc(station)+'</div></td><td>'+dateText.format(new Date(s.createdAtUtc))+
      '<div class="sub">'+esc(s.cashier||'')+'</div></td><td class="saleProduct">'+esc(s.firstItem||'—')+more+'</td><td>'+esc(method)+
-     '</td><td class="money">'+(s.cancelled?'<s>'+money(s.total)+'</s>':money(s.total))+'</td><td><button class="small" data-receipt="'+s.id+'">Ver recibo</button>'+cancel+'</td></tr>';
+     '</td><td class="money">'+(s.cancelled?'<s>'+money(s.total)+'</s>':money(s.total))+'</td><td><button class="small" data-receipt="'+s.id+'">'+(s.refunded?'Ver original':'Ver recibo')+'</button>'+partial+cancel+'</td></tr>';
  }
  async function load(newPage=1){
    clearTimeout(timer);
@@ -56,7 +57,7 @@
      $('salesCount').textContent=r.total+' '+(r.total===1?'resultado':'resultados');
      const format=d=>d.split('-').reverse().join('/');
      $('salesHint').textContent=(r.from===r.to?format(r.from):format(r.from)+' – '+format(r.to))+
-       (['cash','card','Yape','Plin','wallet'].includes(params.get('payment'))?' · Incluye ventas mixtas con ese medio. El total refleja el importe completo de cada venta.':'');
+       (['cash','card','Yape','Plin','wallet'].includes(params.get('payment'))?' · Incluye ventas mixtas con ese medio. El total refleja el importe vigente de cada venta.':'');
      $('pageLabel').textContent='Página '+r.page+' de '+r.pages;
      $('prevPage').disabled=r.page<=1;$('nextPage').disabled=r.page>=r.pages;
      for(const item of r.rows){
@@ -74,7 +75,11 @@
    revision++;clearTimeout(timer);timer=setTimeout(()=>load(),260);
  }
  async function receipt(id){
-   try{showReceipt(await storeApi('sales/'+id))}
+   try{
+     const original=await storeApi('sales/'+id+'?original=true');
+     showReceipt(original);
+     if(original.returnedCents)$('receiptTitle').textContent='Recibo original · Devoluciones '+money(original.returnedCents/100);
+   }
    catch(e){$('salesHint').textContent=e.message||'No se encontró el recibo.'}
  }
  $('filters').onsubmit=e=>{e.preventDefault();load()};
@@ -92,12 +97,15 @@
  $('salesRows').onclick=async e=>{
    const b=e.target.closest('button');if(!b||b.disabled)return;
    if(b.dataset.receipt)return receipt(b.dataset.receipt);
+   if(b.dataset.return&&!session.cashier)return showRefund(b.dataset.return,()=>load(page));
    if(!b.dataset.cancelSale||session.cashier)return;
    const number=code(b.dataset.cancelSale);
    const reason=prompt('Motivo de anulación de '+number+'. Se devolverá el stock.');
-   if(!reason?.trim()||!confirm('¿Anular por completo '+number+' y devolver sus productos al inventario?'))return;
+   const refund=Number(b.dataset.refund);
+   const detail=refund>0?' Se descontarán '+money(refund)+' de la caja '+b.dataset.station+' por devolución de efectivo.':'';
+   if(!reason?.trim()||!confirm('¿Anular el saldo vigente de '+number+' y devolver sus productos al inventario?'+detail))return;
    b.disabled=true;
-   try{await storeApi('sales/'+b.dataset.cancelSale+'/cancel',{reason});await load(page)}
+   try{await storeApi('sales/'+b.dataset.cancelSale+'/cancel',{reason,requireOpenShift:true});await load(page)}
    catch(err){alert(err.message)}finally{b.disabled=false}
  };
  setupRange();await load();

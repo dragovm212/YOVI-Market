@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YOVI Market · Combos</title><script src="/js/appearance.js"></script>
+<link rel="stylesheet" href="/css/app-theme.css"><link rel="stylesheet" href="/css/store.css">
+<link rel="stylesheet" href="/css/modules.css"><link rel="stylesheet" href="/css/ledger.css">
+<link rel="stylesheet" href="/css/deals.css"></head>
+<body class="general-page products-page">
+<header id="app-header" class="marketBar"></header>
+<div class="layout"><main class="ledger-page">
+  <div class="heading"><div><h1>Combos</h1><p>Vende varios productos juntos y descuenta cada uno de su stock.</p></div>
+    <div class="stock-actions"><a href="/">Productos</a><a href="/pos.html">Ir a Vender →</a></div>
+  </div>
+  <div class="deal-layout">
+    <section class="stock-panel">
+      <h2>Nuevo combo</h2>
+      <label>Nombre del combo<input maxlength="55" id="dealName" placeholder="Ej. Desayuno para dos" autocomplete="off"></label>
+      <form id="addPart" class="deal-parts">
+        <label>Producto<input type="search" id="part" list="partList" placeholder="Nombre o código" required autocomplete="off"></label>
+        <datalist id="partList"></datalist>
+        <label><span id="unit">Cantidad</span><input id="units" type="number" required min="1" step="1" max="9999" value="1"></label>
+        <button>+ Agregar</button>
+      </form>
+      <p id="partInfo"></p><div id="basket"></div>
+      <div class="deal-price"><div><p>Por separado</p><strong id="regular">—</strong></div>
+        <label>Precio del combo (S/)<input type="number" id="price" step=".01" min=".01" max="999999999" placeholder="0.00"></label></div>
+      <div class="stock-row"><span id="saving"></span><button class="stock-go" id="createDeal" disabled>Crear combo</button></div>
+      <p role="status" id="feedback"></p>
+    </section>
+    <section class="stock-panel"><div class="stock-row"><h2>Combos activos</h2><span class="stock-tag" id="count">0</span></div>
+      <p>En Vender, busca su nombre o elige la categoría Combos. Solo aparecen los que tienen stock suficiente.</p>
+      <div id="offers"></div>
+    </section>
+  </div>
+</main></div>
+<script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
+<script src="/js/stock-tools.js"></script><script src="/js/combos.js"></script>
+</body></html>

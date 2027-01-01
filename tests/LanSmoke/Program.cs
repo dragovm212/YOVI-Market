@@ -123,18 +123,25 @@ var primaryFolder = Directory.CreateDirectory(Path.Combine(folder, "primary")).F
 var registerFolder = Directory.CreateDirectory(Path.Combine(folder, "register")).FullName;
 File.WriteAllText(Path.Combine(primaryFolder, "installation-role.txt"), "principal");
 File.WriteAllText(Path.Combine(registerFolder, "installation-role.txt"), "caja");
-var primary = new MarketNetwork(primaryFolder, primaryFolder);
+using var lanListener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+lanListener.Start();
+var lanPort = ((IPEndPoint)lanListener.LocalEndpoint).Port;
+lanListener.Stop();
+var primary = new MarketNetwork(primaryFolder, primaryFolder, lanPort);
 using var certificate = primary.LoadCertificate();
 using var log = new DesktopErrorLog(folder);
-var options = new WebApplicationOptions { ContentRootPath = folder, Args = [] };
-var server = await MiniMarketHost.CreateAsync(options, builder =>
+var webRoot = Directory.CreateDirectory(Path.Combine(folder, "wwwroot")).FullName;
+await File.WriteAllTextAsync(Path.Combine(webRoot, "register.html"), "Arqueo local");
+var options = new WebApplicationOptions { ContentRootPath = folder, WebRootPath = webRoot, Args = [] };
+Task<WebApplication> CreatePrimaryAsync(MarketNetwork host, System.Security.Cryptography.X509Certificates.X509Certificate2 serverCertificate) =>
+    MiniMarketHost.CreateAsync(options, builder =>
 {
     builder.Services.AddSingleton<IGeminiVault>(new WindowsGeminiVault(primaryFolder));
     builder.Services.AddSingleton(new HttpClient(new SimulatedGemini()));
     builder.WebHost.ConfigureKestrel(kestrel =>
     {
         kestrel.Listen(IPAddress.Loopback, 0);
-        kestrel.Listen(IPAddress.Loopback, MarketNetwork.Port, listen => listen.UseHttps(certificate));
+        kestrel.Listen(IPAddress.Loopback, lanPort, listen => listen.UseHttps(serverCertificate));
     });
     builder.Configuration["StorageSettingsFile"] = Path.Combine(primaryFolder, "settings.json");
     builder.Configuration["ConnectionStrings:MiniMarket"] = "Data Source=" + Path.Combine(primaryFolder, "test.db");
@@ -144,7 +151,7 @@ var server = await MiniMarketHost.CreateAsync(options, builder =>
     app.Use(async (context, next) =>
     {
         // The test-only HTTP listener exists to seed the primary database.
-        if (context.Connection.LocalPort != MarketNetwork.Port)
+        if (context.Connection.LocalPort != lanPort)
         {
             if (context.Request.Headers["X-Test-Admin"] != session)
             {
@@ -154,8 +161,10 @@ var server = await MiniMarketHost.CreateAsync(options, builder =>
         }
         await next(context);
     });
-    NetworkHost.Protect(app, primary, session);
+    NetworkHost.Protect(app, host, session);
 });
+var server = await CreatePrimaryAsync(primary, certificate);
+NetworkHost.ConfigureLocalEndpoints(server, primary);
 await using var primaryServer = server;
 await server.StartAsync();
 var localAddress = new Uri(server.Urls.Single(url => url.StartsWith("http:")));
@@ -163,7 +172,7 @@ using var admin = new HttpClient { BaseAddress = localAddress };
 admin.DefaultRequestHeaders.Add("X-Test-Admin", session);
 admin.DefaultRequestHeaders.Host = MiniMarket.Desktop.Program.Address.Authority;
 admin.DefaultRequestHeaders.Add("Cookie", MiniMarket.Desktop.Program.SessionCookie + "=" + session);
-var lanAddress = MarketNetwork.ParseAddress("127.0.0.1");
+var lanAddress = primary.ParseAddress("127.0.0.1");
 var fingerprint = certificate.GetCertHashString(HashAlgorithmName.SHA256);
 
 async Task<MarketNetwork.StationCredentials> PairAsync()
@@ -207,6 +216,14 @@ foreach (var terminal in new[] { firstClient, secondClient })
     Require(login.IsSuccessStatusCode, "Acceso de caja");
     terminal.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").First().Split(';')[0]);
 }
+Require((await firstClient.GetAsync("/api/settings/network")).StatusCode == HttpStatusCode.Forbidden &&
+    (await firstClient.PostAsJsonAsync("/api/settings/network/revoke", new { station = second.Station, confirmed = true })).StatusCode == HttpStatusCode.Forbidden,
+    "La red se administra únicamente en la principal");
+Require((await firstClient.GetAsync("/api/v1/sales/requests/invalid")).StatusCode == HttpStatusCode.Forbidden, "Ruta de consulta estricta");
+var listed = await admin.GetStringAsync("/api/settings/network");
+Require(!listed.Contains(first.Token) && !listed.Contains(MarketNetwork.HashToken(first.Token)) &&
+    JsonSerializer.Deserialize<JsonElement>(listed).GetProperty("stations").EnumerateArray().Count(x => x.GetProperty("recent").GetBoolean()) == 2,
+    "La lista de estaciones no expone credenciales");
 var sampleKey = Guid.NewGuid().ToString("N");
 Require((await admin.PostAsJsonAsync("/api/gemini/key", new { key=sampleKey })).IsSuccessStatusCode,"Guardar clave protegida");
 var vault = new WindowsGeminiVault(primaryFolder);
@@ -239,7 +256,7 @@ Require(winner.GetProperty("number").GetString()?.StartsWith(simultaneous[0].IsS
 var catalog = await secondClient.GetFromJsonAsync<JsonElement>("/api/products");
 Require(catalog[0].GetProperty("stock").GetInt32() == 0, "La otra caja ve stock cero");
 
-var register = new MarketNetwork(registerFolder, registerFolder);
+var register = new MarketNetwork(registerFolder, registerFolder, lanPort);
 // Keep the production host header while testing on an isolated local TCP port.
 using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
 listener.Start();
@@ -253,15 +270,29 @@ await using (var unpaired = NetworkHost.CreateRegister(options, register, sessio
     await unpaired.StartAsync();
     Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.ServiceUnavailable,
         "Caja antes del emparejamiento");
-    var code = primary.GeneratePairingCode();
+    var issued = await admin.PostAsJsonAsync("/api/settings/network/code", new { });
+    var code = (await issued.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
     using var connection = await local.PostAsync("/api/settings/network/connect", JsonBody(new { address = "127.0.0.1", code }));
     Require(connection.IsSuccessStatusCode, "Emparejamiento desde Configuración");
     await unpaired.StopAsync();
 }
-register = new MarketNetwork(registerFolder, registerFolder);
+register = new MarketNetwork(registerFolder, registerFolder, lanPort);
 Require(register.Options.Station is not null && register.Options.Fingerprint == fingerprint, "Configuración persistida");
+var settingsFile = Path.Combine(registerFolder, "network.json");
+var oldOptions = register.Options;
+Require(!File.ReadAllText(settingsFile).Contains(oldOptions.Token!), "Credencial protegida en Windows");
+File.WriteAllText(settingsFile, JsonSerializer.Serialize(oldOptions));
+register = new MarketNetwork(registerFolder, registerFolder, lanPort);
+Require(register.Options == oldOptions && !File.ReadAllText(settingsFile).Contains(oldOptions.Token!), "Migración de un enlace anterior");
 await using var proxy = NetworkHost.CreateRegister(options, register, session, log, testPort);
 await proxy.StartAsync();
+Require((await local.GetAsync("/api/v1/register")).StatusCode == HttpStatusCode.Unauthorized, "El enlace requiere además iniciar sesión");
+var check = await local.PostAsync("/api/settings/network/test", JsonBody(new { address = "127.0.0.1" }));
+Require(check.IsSuccessStatusCode && (await check.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("station").GetString() == register.Options.Station,
+    "La caja comprueba la conexión guardada sin PIN");
+Require((await local.PostAsync("/api/settings/network/test", JsonBody(new { address = "no-es-ip" }))).StatusCode == HttpStatusCode.BadRequest &&
+    register.ActiveAddress == "127.0.0.1", "Una IP inválida conserva el enlace anterior");
+Require(await local.GetStringAsync("/register.html") == "Arqueo local", "Navegación a Caja desde la estación secundaria");
 Require((await local.PostAsync("/api/session/login", JsonBody(account))).IsSuccessStatusCode, "Inicio de sesión en el proxy");
 Require((await local.GetAsync("/api/products")).IsSuccessStatusCode, "Proxy de caja");
 Require(!Directory.EnumerateFiles(registerFolder, "*.db").Any(), "La caja no crea SQLite");
@@ -295,12 +326,234 @@ Require((await local.PostAsync("/api/shifts/open", JsonBody(new { amount = 25 })
 var opened = await local.GetFromJsonAsync<JsonElement>("/api/shifts");
 Require(opened.GetProperty("station").GetString() == register.Options.Station && opened.GetProperty("expected").GetDecimal() == 25,
     "El fondo corresponde solo a la caja emparejada");
-Require((await local.PostAsync("/api/shifts/close", JsonBody(new { amount = 25 }))).IsSuccessStatusCode, "Cierre por LAN");
+Require(!user.GetProperty("owner").GetBoolean() && !(await local.GetAsync("/api/owner/today")).IsSuccessStatusCode,
+    "El resumen de ganancias no se expone a una caja emparejada");
+var descriptor = await local.GetFromJsonAsync<JsonElement>("/api/v1/register");
+Require(descriptor.GetProperty("version").GetInt32() == 1 && descriptor.GetProperty("role").GetString() == "cashier" &&
+    descriptor.GetProperty("station").GetString() == register.Options.Station && user.GetProperty("registerApi").GetInt32() == 1,
+    "Versión y permisos efectivos del contrato para cajas");
+Require((await local.PostAsync("/api/v1/sales", JsonBody(sale))).StatusCode == HttpStatusCode.BadRequest, "v1 exige identificador y total");
+var pairedShift = opened.GetProperty("shift").GetProperty("id").GetInt32();
+var drawerList = await local.GetFromJsonAsync<JsonElement>("/api/shifts?active");
+Require(drawerList.GetProperty("open").GetArrayLength() == 1 &&
+    drawerList.GetProperty("open")[0].GetProperty("id").GetInt32() == pairedShift, "El cajero solo ve su propio turno");
+var cashIn = new { requestId = Guid.NewGuid(), shiftId = pairedShift, kind = "income", reason = "Fondo adicional", amount = 5 };
+Require(!(await local.PostAsync("/api/shifts/movements", JsonBody(cashIn))).IsSuccessStatusCode, "El cajero no autoriza ingresos");
+Require((await admin.PostAsJsonAsync("/api/shifts/movements", cashIn)).IsSuccessStatusCode, "Ingreso autorizado a la caja secundaria");
+Require((await local.GetFromJsonAsync<JsonElement>("/api/shifts")).GetProperty("expected").GetDecimal() == 30,
+    "El ingreso se refleja en la caja correcta");
+var day = await admin.GetFromJsonAsync<JsonElement>("/api/owner/today");
+Require(day.GetProperty("boxes").EnumerateArray().Any(b => b.GetProperty("station").GetString() == register.Options.Station &&
+    b.GetProperty("expected").GetDecimal() == 30), "El dueño ve el saldo de la caja emparejada");
+Require((await admin.PostAsJsonAsync("/api/shifts/movements", new { requestId = Guid.NewGuid(), shiftId = pairedShift,
+    kind = "withdrawal", reason = "Retiro autorizado", amount = 5 })).IsSuccessStatusCode, "Retiro autorizado");
+Console.WriteLine("OK: arqueo por estación, movimientos autorizados y privacidad de ganancias.");
+var drink = await admin.PostAsJsonAsync("/api/products", new {
+    name = "Agua mineral", code = "00123", stock = 6, purchaseCost = 2, salePrice = 3,
+    presentations = new[] { new { name = "Pack x6", units = 6, price = 16 } }
+});
+Require(drink.IsSuccessStatusCode, "Registrar presentación en la principal");
+var drinkId = (await drink.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+var registerProducts = await local.GetFromJsonAsync<JsonElement>("/api/products");
+var shared = registerProducts.EnumerateArray().Single(p => p.GetProperty("id").GetInt32() == drinkId);
+Require(shared.GetProperty("purchaseCost").GetDecimal() == 0, "El cajero no ve el costo base");
+var packId = shared.GetProperty("presentations")[0].GetProperty("id").GetInt32();
+var packItems = new[] { new { productId = drinkId, quantity = 1, presentationId = packId, unitsPerPresentation = 6, price = 16 } };
+var savedPack = await local.PostAsync("/api/holds", JsonBody(new { requestId = Guid.NewGuid(), items = packItems, expectedTotal = 16 }));
+Require(savedPack.IsSuccessStatusCode, "Guardar una venta en espera desde la caja emparejada");
+var heldPack = await savedPack.Content.ReadFromJsonAsync<JsonElement>();
+var heldRef = new { id = heldPack.GetProperty("id").GetGuid(), revision = heldPack.GetProperty("revision").GetGuid() };
+Require((await local.GetFromJsonAsync<JsonElement>("/api/holds")).GetArrayLength() == 1 &&
+        (await admin.GetFromJsonAsync<JsonElement>("/api/holds")).GetArrayLength() == 0, "Ventas en espera por estación");
+Require((await admin.PostAsJsonAsync("/api/holds/discard", heldRef)).StatusCode == HttpStatusCode.Conflict,
+    "Una caja no puede descartar la espera de la otra");
+Require((await local.GetFromJsonAsync<JsonElement>("/api/shifts")).GetProperty("expected").GetDecimal() == 25,
+    "La pausa no mueve efectivo");
+var remotePack = local.PostAsync("/api/sales", JsonBody(new {
+    items = packItems, held = heldRef,
+    paymentMethod = 1, amountReceived = 16, requestId = Guid.NewGuid()
+}));
+var localUnit = admin.PostAsJsonAsync("/api/sales", new {
+    items = new[] { new { productId = drinkId, quantity = 1, price = 3 } },
+    paymentMethod = 1, amountReceived = 3, requestId = Guid.NewGuid()
+});
+var attempts = await Task.WhenAll(remotePack, localUnit);
+Require(attempts.Count(r => r.StatusCode == HttpStatusCode.Created) == 1 &&
+        attempts.Count(r => r.StatusCode == HttpStatusCode.Conflict) == 1, "Pack y unidad compiten por el mismo stock");
+var packSold = attempts[0].IsSuccessStatusCode;
+Require((await local.GetFromJsonAsync<JsonElement>("/api/holds")).GetArrayLength() == (packSold ? 0 : 1),
+    "La espera solo se cierra si se cobra en su caja");
+if (!packSold)
+    Require((await local.PostAsync("/api/holds/discard", JsonBody(heldRef))).IsSuccessStatusCode, "Descartar en la propia caja");
+Console.WriteLine("OK: ventas en espera por caja, cobro concurrente y protección del pedido ante un conflicto.");
+if (packSold)
+{
+    var ticket = await attempts[0].Content.ReadFromJsonAsync<JsonElement>();
+    Require(ticket.GetProperty("items")[0].GetProperty("unitCost").GetDecimal() == 0, "El cajero no ve el costo del pack");
+}
+var remaining = await admin.GetFromJsonAsync<JsonElement>($"/api/products/{drinkId}");
+Require(remaining.GetProperty("stock").GetDecimal() == (packSold ? 0 : 5), "Stock compartido en ambas cajas");
+var closeAmount = packSold ? 41 : 25;
+// Drop the response after commit, as when the Ethernet cable comes loose at the checkout.
+var seedRecovery = await admin.PostAsJsonAsync("/api/products", new { name = "Café", salePrice = 4, purchaseCost = 2, stock = 3 });
+var coffee = (await seedRecovery.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+var attemptId = Guid.NewGuid();
+var lookupUrl = $"/api/v1/sales/requests/{attemptId:D}";
+var coffeeSale = new { items = new[] { new { productId = coffee, quantity = 1 } }, paymentMethod = 1,
+    amountReceived = 5, expectedTotal = 4, requestId = attemptId };
+Require((await local.GetFromJsonAsync<JsonElement>(lookupUrl)).GetProperty("status").GetString() == "missing", "Consulta antes del cobro");
+using (var dropped = await local.PostAsync("/api/v1/sales", JsonBody(coffeeSale)))
+    Require(dropped.StatusCode == HttpStatusCode.Created, "Cobro v1");
+var recovered = await local.GetFromJsonAsync<JsonElement>(lookupUrl);
+var receipt = recovered.GetProperty("receipt");
+Require(recovered.GetProperty("status").GetString() == "confirmed" && receipt.GetProperty("total").GetDecimal() == 4 &&
+    receipt.GetProperty("items")[0].GetProperty("unitCost").GetDecimal() == 0, "Recuperación sin mostrar costos");
+Require((await firstClient.GetFromJsonAsync<JsonElement>(lookupUrl)).GetProperty("status").GetString() == "missing",
+    "Otra caja no recupera el comprobante");
+var different = new { name = "Otro cajero", password = Guid.NewGuid().ToString("N") };
+Require((await admin.PostAsJsonAsync("/api/operators", different)).IsSuccessStatusCode, "Segundo operador de prueba");
+await VerifyOwnerMobile();
+Require((await local.PostAsync("/api/session/login", JsonBody(different))).IsSuccessStatusCode &&
+    (await local.GetFromJsonAsync<JsonElement>(lookupUrl)).GetProperty("status").GetString() == "missing" &&
+    (await local.PostAsync("/api/v1/sales", JsonBody(coffeeSale))).StatusCode == HttpStatusCode.Conflict,
+    "El cobro pendiente pertenece a su operador");
+Require((await local.PostAsync("/api/session/login", JsonBody(account))).IsSuccessStatusCode, "Volver al cajero original");
+Require((await local.PostAsync("/api/v1/sales", JsonBody(coffeeSale))).StatusCode == HttpStatusCode.OK &&
+    (await admin.GetFromJsonAsync<JsonElement>($"/api/products/{coffee}")).GetProperty("stock").GetInt32() == 2 &&
+    (await local.GetFromJsonAsync<JsonElement>("/api/shifts")).GetProperty("expected").GetDecimal() == closeAmount + 4,
+    "Una sola salida de stock y un único cobro en efectivo");
+var receiptId = receipt.GetProperty("id").GetInt32();
+Require((await admin.PostAsJsonAsync($"/api/sales/{receiptId}/cancel", new { reason = "Prueba de anulación", requireOpenShift = true })).IsSuccessStatusCode &&
+    (await local.GetFromJsonAsync<JsonElement>(lookupUrl)).GetProperty("status").GetString() == "cancelled" &&
+    (await local.PostAsync("/api/v1/sales", JsonBody(coffeeSale))).StatusCode == HttpStatusCode.Conflict,
+    "Una venta anulada jamás se vuelve a enviar como nueva");
+Console.WriteLine("OK: contrato v1, consulta por operador y estación, un solo movimiento y anulación.");
+var target = new { station = register.Options.Station };
+Require((await admin.PostAsJsonAsync("/api/settings/network/revoke", target)).StatusCode == HttpStatusCode.BadRequest,
+    "Revocar exige confirmación");
+var unrelatedCode = primary.GeneratePairingCode(second.Station);
+Require((await local.PostAsync("/api/settings/network/connect", JsonBody(new { address = "127.0.0.1", code = unrelatedCode }))).StatusCode == HttpStatusCode.BadRequest &&
+    primary.Identify(register.Options.Token!) == target.station && primary.Identify(second.Token) == second.Station,
+    "El código de otra estación conserva ambos enlaces intactos");
+var stale = primary.GeneratePairingCode(target.station);
+Require((await admin.PostAsJsonAsync("/api/settings/network/revoke", new { target.station, confirmed = true })).IsSuccessStatusCode &&
+    primary.Pair(stale.Split('.')[1]) == null && (await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.ServiceUnavailable,
+    "La revocación corta el acceso y los códigos previos");
+Require((await firstClient.GetAsync("/api/products")).IsSuccessStatusCode &&
+    new MarketNetwork(primaryFolder, primaryFolder, lanPort).Stations().Any(s => s.Station == target.station && s.Revoked),
+    "Revocación persistente de una sola estación");
+var fresh = await admin.PostAsJsonAsync("/api/settings/network/code", target);
+var newCode = (await fresh.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
+Require((await local.PostAsync("/api/settings/network/connect", JsonBody(new { address = "127.0.0.1", code = newCode }))).IsSuccessStatusCode,
+    "Renovación del enlace");
+var renewed = new MarketNetwork(registerFolder, registerFolder, lanPort);
+Require(renewed.Options.Station == target.station && renewed.Options.Token != register.Options.Token &&
+    primary.Identify(register.Options.Token!) == null && !File.ReadAllText(settingsFile).Contains(renewed.Options.Token!),
+    "Misma estación con credencial nueva y protegida");
+await proxy.StopAsync();
+await using var replacement = NetworkHost.CreateRegister(options, renewed, session, log, testPort);
+await replacement.StartAsync();
+Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.Unauthorized &&
+    (await local.PostAsync("/api/session/login", JsonBody(account))).IsSuccessStatusCode &&
+    (await local.GetFromJsonAsync<JsonElement>(lookupUrl)).GetProperty("status").GetString() == "cancelled",
+    "La nueva vinculación exige otro inicio de sesión y recupera el historial");
+Require(!Directory.EnumerateFiles(registerFolder, "*.db").Any(), "Sin SQLite en la secundaria tras la renovación");
+Console.WriteLine("OK: red local, migración, prueba de IP, revocación y renovación de una caja sin perder historial.");
 await server.StopAsync();
 Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.ServiceUnavailable, "Catálogo sin conexión");
 Require((await local.PostAsync("/api/sales", JsonBody(sale))).StatusCode == HttpStatusCode.ServiceUnavailable, "Venta sin conexión");
-await proxy.StopAsync();
+var restarted = new MarketNetwork(primaryFolder, primaryFolder, lanPort);
+using var previousCertificate = restarted.LoadCertificate();
+await using var onlineAgain = await CreatePrimaryAsync(restarted, previousCertificate);
+NetworkHost.ConfigureLocalEndpoints(onlineAgain, restarted);
+await onlineAgain.StartAsync();
+Require((await local.GetAsync("/api/products")).StatusCode == HttpStatusCode.Unauthorized,
+    "Tras reiniciar la principal el enlace sigue vigente y la sesión requiere PIN");
+Require((await local.PostAsync("/api/session/login", JsonBody(account))).IsSuccessStatusCode, "Reconexión sin repetir enlace");
+var restoredShift = await local.GetFromJsonAsync<JsonElement>("/api/shifts");
+Require(restoredShift.GetProperty("shift").GetProperty("id").GetInt32() == pairedShift &&
+    restoredShift.GetProperty("expected").GetDecimal() == closeAmount, "Mismo turno y saldo tras renovar el enlace y reiniciar la principal");
+Require((await local.GetFromJsonAsync<JsonElement>(lookupUrl)).GetProperty("status").GetString() == "cancelled",
+    "Se mantiene el resultado de la consulta de cobro tras reiniciar la principal");
+Require((await local.PostAsync("/api/shifts/close", JsonBody(new { amount = closeAmount }))).IsSuccessStatusCode, "Cierre por LAN");
+Require((await local.PostAsync("/api/v1/sales", JsonBody(coffeeSale with { requestId = Guid.NewGuid() }))).StatusCode == HttpStatusCode.Conflict,
+    "v1 no permite un cobro con el turno cerrado");
+Console.WriteLine("OK: reconexión tras reiniciar la principal con turno abierto, mismo saldo, historial y cierre.");
+await onlineAgain.StopAsync();
+await replacement.StopAsync();
 Console.WriteLine("OK: TLS, emparejamiento, permisos, stock concurrente, origen, proxy y caída de red.");
+
+async Task VerifyOwnerMobile()
+{
+    const string route = "/api/v1/owner/today";
+    const string codePath = "/api/settings/network/code";
+    async Task<string> Issue()
+    {
+        using var response = await admin.PostAsJsonAsync(codePath, new { mobile = true });
+        Require(response.IsSuccessStatusCode, "Código para celular generado por el dueño");
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
+    }
+    Require((await local.GetAsync(route)).StatusCode == HttpStatusCode.NotFound &&
+        (await firstClient.GetAsync(route)).StatusCode == HttpStatusCode.Forbidden,
+        "La caja adicional no accede a las ganancias");
+    var otherAccount = new { name = "Otro administrador", password = Guid.NewGuid().ToString("N"), admin = true };
+    Require((await admin.PostAsJsonAsync("/api/operators", otherAccount)).IsSuccessStatusCode, "Admin auxiliar");
+    using var other = new HttpClient { BaseAddress = localAddress };
+    other.DefaultRequestHeaders.Add("X-Test-Admin", session);
+    other.DefaultRequestHeaders.Host = MiniMarket.Desktop.Program.Address.Authority;
+    other.DefaultRequestHeaders.Add("Cookie", MiniMarket.Desktop.Program.SessionCookie + "=" + session);
+    Require((await other.PostAsJsonAsync("/api/session/login", otherAccount)).IsSuccessStatusCode &&
+        (await other.PostAsJsonAsync(codePath, new { mobile = true })).StatusCode == HttpStatusCode.Forbidden &&
+        (await other.GetAsync(route)).StatusCode == HttpStatusCode.Forbidden, "Solo el dueño puede autorizar el celular");
+    var secretCode = (await Issue()).Split('.')[1];
+    using var mobile = MarketNetwork.CreateClient(lanAddress, fingerprint);
+    Require((await mobile.PostAsync("/api/lan/pair", JsonBody(new { code = secretCode }))).StatusCode == HttpStatusCode.Forbidden,
+        "Una caja no puede usar el código móvil");
+    using var pairResult = await mobile.PostAsync("/api/lan/mobile-pair", JsonBody(new { code = secretCode }));
+    var phone = (await pairResult.Content.ReadFromJsonAsync<MarketNetwork.StationCredentials>())!;
+    Require(phone.Station.StartsWith('M') && primary.Pair(secretCode, null, true) == null, "Celular de un solo uso");
+    mobile.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", phone.Token);
+    Require((await mobile.GetAsync(route)).StatusCode == HttpStatusCode.Unauthorized &&
+        (await mobile.PostAsJsonAsync("/api/session/login", otherAccount)).StatusCode == HttpStatusCode.Forbidden &&
+        (await mobile.PostAsJsonAsync("/api/session/login", different)).StatusCode == HttpStatusCode.Forbidden, "Solo entra el dueño");
+    using var login = await mobile.PostAsJsonAsync("/api/session/login", account);
+    mobile.DefaultRequestHeaders.Add("Cookie", login.Headers.GetValues("Set-Cookie").First().Split(';')[0]);
+    var actual = await mobile.GetFromJsonAsync<JsonElement>(route);
+    var control = await admin.GetFromJsonAsync<JsonElement>("/api/owner/today");
+    Require(actual.GetProperty("report").GetRawText() == control.GetProperty("report").GetRawText() &&
+        actual.GetProperty("estimate").GetDecimal() == control.GetProperty("estimate").GetDecimal() &&
+        actual.GetProperty("expected").GetDecimal() == control.GetProperty("expected").GetDecimal(), "Mismas cifras que la principal");
+    foreach (var period in new[] { "yesterday", "week", "month" })
+    {
+        var summary = await mobile.GetFromJsonAsync<JsonElement>("/api/v1/owner/profit?period=" + period);
+        Require(summary.GetProperty("from").GetString()!.CompareTo(summary.GetProperty("to").GetString()) <= 0, "Periodo de ganancias");
+    }
+    Require((await mobile.PostAsJsonAsync("/api/v1/sales", coffeeSale)).StatusCode == HttpStatusCode.Forbidden &&
+        (await mobile.PostAsJsonAsync("/api/owner/rate", new { percent = 80 })).StatusCode == HttpStatusCode.Forbidden &&
+        (await mobile.GetAsync("/api/settings/network")).StatusCode == HttpStatusCode.Forbidden,
+        "El teléfono no cobra, configura ni administra la red");
+    var removal = new { station = phone.Station, confirmed = true };
+    Require((await other.PostAsJsonAsync("/api/settings/network/revoke", removal)).StatusCode == HttpStatusCode.Forbidden &&
+        (await admin.PostAsJsonAsync("/api/settings/network/revoke", removal)).IsSuccessStatusCode &&
+        (await mobile.GetAsync(route)).StatusCode == HttpStatusCode.Forbidden, "El dueño puede retirar el acceso móvil");
+    Console.WriteLine("OK: celular del dueño, resumen de la principal, acceso de solo lectura y revocación.");
+
+    if (args is not ["--mobile", var classes]) return;
+    var start = new System.Diagnostics.ProcessStartInfo("java") {
+        UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
+        StandardInputEncoding = new System.Text.UTF8Encoding(false),
+        ArgumentList = { "-XX:ActiveProcessorCount=2", "-cp", Path.GetFullPath(classes), "pe.yovi.market.MobileTest" }
+    };
+    using var clientProcess = System.Diagnostics.Process.Start(start)!;
+    await clientProcess.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {
+        port = lanPort, code = await Issue(), user = account.name, pin = account.password,
+        cashier = different.name, cashierPin = different.password,
+        expected = control.GetProperty("expected"), report = control.GetProperty("report")
+    }));
+    clientProcess.StandardInput.Close();
+    await clientProcess.WaitForExitAsync();
+    Require(clientProcess.ExitCode == 0, "Cliente Android con la API local");
+}
 
 static ByteArrayContent JsonBody<T>(T payload)
 {

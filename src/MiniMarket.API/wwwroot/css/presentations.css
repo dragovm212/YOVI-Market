@@ -1,0 +1,34 @@
+.products-page .modal { width:min(650px,100%); }
+#presentationEditor { border-top:1px solid var(--mm-line); padding-top:16px; margin-top:18px; }
+.variant-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.variant-heading h3 { margin:0; font-size:17px; }
+#presentationEditor p { font-size:14px; color:var(--mm-muted); line-height:1.45; margin:6px 0; }
+.variant-row { display:grid; grid-template-columns:1.4fr .8fr .9fr 1.35fr auto; align-items:end; gap:8px; margin-top:12px; }
+.variant-row label { font-size:13px; font-weight:600; min-width:0; }
+.variant-row input { display:block; width:100%; min-width:0; margin-top:5px; border:1px solid var(--mm-line);
+  padding:10px 7px; border-radius:8px; background:var(--mm-surface); color:var(--mm-ink); font-size:14px; }
+.variant-row button { min-height:38px; }
+.variant-tag { display:inline-block; border-radius:6px; font-size:12px; font-weight:600; margin:5px 4px 0 0;
+  background:var(--bar-tint); color:var(--bar-on); padding:3px 7px; }
+@media (max-width:660px) {
+  .variant-row { grid-template-columns:1fr 1fr; border-top:1px solid var(--mm-line); padding-top:10px; }
+  .variant-row button { grid-column:1/-1; }
+}
+#presentationPicker { width:min(485px,94vw); padding:22px; }
+#presentationPicker h2 { margin:5px 0; font-size:23px; overflow-wrap:anywhere; }
+#presentationPicker .picker-stock { margin:0 0 16px; color:var(--mm-muted); }
+#presentationChoices { display:grid; gap:9px; margin-bottom:14px; }
+#presentationChoices button { display:grid; align-items:center; grid-template-columns:32px 1fr auto;
+  gap:12px; text-align:left; min-height:70px; font-size:17px; padding:12px; }
+#presentationChoices button:is(:focus,:hover):enabled { background:var(--bar-tint); border-color:var(--bar-on); outline:2px solid var(--bar-on); outline-offset:-2px; }
+#presentationChoices button:disabled { opacity:.58; cursor:not-allowed; }
+#presentationChoices kbd { font:600 15px 'Segoe UI',sans-serif; padding:5px; border-radius:7px;
+  border:1px solid var(--mm-line); background:var(--mm-surface); text-align:center; }
+#presentationChoices span { overflow-wrap:anywhere; }
+#presentationChoices small { display:block; font-weight:400; }
+#presentationChoices strong { color:var(--bar-on); white-space:nowrap; }
+#cartLines .line.combo-line { height:auto; max-height:none; min-height:64px; padding-block:7px; row-gap:5px; }
+#cartLines .combo-line .item>span { display:block; overflow-wrap:anywhere; }
+#cartLines .combo-desc { grid-column:1/-1; text-align:left; font-size:12px; font-weight:400; line-height:1.25; white-space:normal; overflow-wrap:anywhere; color:var(--mm-muted); }
+.picker-title { text-transform:uppercase; letter-spacing:.08em; color:var(--bar-on); font-size:12px; font-weight:700; }
+#presentationPicker .variant-heading small { font-size:12px; }

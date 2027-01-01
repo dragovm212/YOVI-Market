@@ -13,8 +13,15 @@ public static class StoreAccess
     public const string Cookie = "YoviOperator";
     public static string Station(HttpContext ctx) => ctx.Items[MiniMarketHost.SaleStationKey] as string ?? "P0001";
     public static string Cashier(HttpContext ctx) => ctx.Items["operator"] as string ?? "Local";
+    public static bool IsOwner(HttpContext ctx) => ctx.Items["owner"] is true;
     public static bool IsCashier(HttpContext ctx) => ctx.Items["cashier"] is true;
-    private sealed record Session(string Name, bool Admin, string Station);
+    public static readonly object MobileKey = new();
+    public static bool MobileRoute(HttpRequest request) =>
+        HttpMethods.IsGet(request.Method) && request.Path.Value is "/api/session" or "/api/v1/owner/today" or "/api/v1/owner/profit" ||
+        HttpMethods.IsPost(request.Method) && request.Path.Value is "/api/session/login" or "/api/session/logout";
+
+    public static readonly object StationBindingKey = new();
+    private sealed record Session(string Name, bool Admin, string Station, bool Owner, string? Binding);
     public sealed record ChangePassword(string Current, string Replacement);
     private static bool ValidPassword(string? value) => !string.IsNullOrWhiteSpace(value) &&
         value.Length <= 256 && (value.Length >= 8 || (value.Length >= 6 && value.All(char.IsAsciiDigit)));
@@ -38,7 +45,7 @@ public static class StoreAccess
             var configured = await db.Operators.AnyAsync(ctx.RequestAborted);
             var key = request.Cookies[Cookie];
             var session = key is null ? null : cache.Get<Session>("operator:" + key);
-            if (session?.Station != Station(ctx)) session = null;
+            if (session?.Station != Station(ctx) || session.Binding != (ctx.Items[StationBindingKey] as string)) session = null;
             if (page)
             {
                 ctx.Response.Headers.CacheControl = "no-store";
@@ -47,12 +54,17 @@ public static class StoreAccess
                 return;
             }
             var remote = ctx.Items.ContainsKey(MiniMarketHost.SaleStationKey);
-            var cashier = remote || session is { Admin: false };
+            var mobile = ctx.Items[MobileKey] is true;
+            if (mobile && !MobileRoute(request)) { ctx.Response.StatusCode = 403; return; }
+            var cashier = remote && !mobile || session is { Admin: false };
             ctx.Items["cashier"] = cashier;
+            ctx.Items["owner"] = !cashier && session?.Owner == true;
             ctx.Items["operator"] = session?.Name;
+            db.OperatorName = session?.Name;
+            db.StationCode = Station(ctx);
             if (request.Path == "/api/session" && HttpMethods.IsGet(request.Method))
             {
-                await ctx.Response.WriteAsJsonAsync(new { configured, name = session?.Name, cashier, station = Station(ctx), timeZone = StoreZone });
+                await ctx.Response.WriteAsJsonAsync(new { configured, name = session?.Name, cashier, owner = IsOwner(ctx), station = Station(ctx), timeZone = StoreZone, registerApi = RegisterApi.Version });
                 return;
             }
             var path = request.Path.Value!.TrimEnd('/').ToLowerInvariant();
@@ -67,6 +79,7 @@ public static class StoreAccess
                 await ctx.Response.WriteAsJsonAsync(new { message = "Inicia sesión para continuar." });
                 return;
             }
+            if (mobile && !IsOwner(ctx)) { ctx.Response.StatusCode = 403; return; }
             if (cashier && !RegisterRoute(request))
             {
                 ctx.Response.StatusCode = 403;
@@ -91,7 +104,13 @@ public static class StoreAccess
             }
             cache.Remove(attemptsKey);
             var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            cache.Set("operator:" + id, new Session(user.Name, user.Admin, station), TimeSpan.FromHours(12));
+            // The first administrator is the store's founding account. Additional administrators keep their existing permissions.
+            var owner = user.Admin && !await db.Operators.AnyAsync(x => x.Admin && x.Id < user.Id);
+            var mobile = ctx.Items[MobileKey] is true;
+            if (mobile && !owner)
+                return Results.Json(new { message = "Esta app requiere la cuenta del dueño." }, statusCode: 403);
+            cache.Set("operator:" + id, new Session(user.Name, user.Admin, station, owner, ctx.Items[StationBindingKey] as string),
+                mobile ? TimeSpan.FromMinutes(15) : TimeSpan.FromHours(12));
             ctx.Response.Cookies.Append(Cookie, id, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
             return Results.Ok(new { user.Name });
         });
@@ -120,7 +139,7 @@ public static class StoreAccess
             ctx.Response.Cookies.Delete(Cookie);
             return Results.NoContent();
         });
-        app.MapGet("/api/operators", (MiniMarketDbContext db) => db.Operators.Select(x => new { x.Name, x.Admin }).ToListAsync());
+        app.MapGet("/api/operators", (MiniMarketDbContext db) => db.Operators.OrderBy(x => x.Id).Select(x => new { x.Name, x.Admin, owner = x.Admin && !db.Operators.Any(y => y.Admin && y.Id < x.Id) }).ToListAsync());
         app.MapPost("/api/operators", async (Credentials data, MiniMarketDbContext db, HttpContext ctx) =>
         {
             var name = data.Name?.Trim();
@@ -141,9 +160,10 @@ public static class StoreAccess
     {
         var path = request.Path.Value;
         if (HttpMethods.IsPost(request.Method))
-            return path is "/api/sales" or "/api/session/password" or "/api/session/login" or "/api/session/logout" or "/api/shifts/open" or "/api/shifts/close";
+            return path is "/api/sales" or RegisterApi.Sales or "/api/holds" or "/api/holds/discard" or "/api/session/password" or "/api/session/login" or "/api/session/logout" or "/api/shifts/open" or "/api/shifts/close";
         if (!HttpMethods.IsGet(request.Method)) return false;
-        if (path is "/api/health" or "/api/products" or "/api/sales" or "/api/sales/period" or "/api/sales/history" or "/api/alerts" or "/api/session" or "/api/shifts") return true;
+        if (path is "/api/health" or "/api/products" or "/api/holds" or "/api/sales" or "/api/sales/period" or "/api/sales/history" or "/api/alerts" or "/api/session" or "/api/shifts") return true;
+        if (RegisterApi.IsReadRoute(path)) return true;
         return path is not null && path.StartsWith("/api/sales/", StringComparison.Ordinal) &&
             int.TryParse(path.AsSpan("/api/sales/".Length), out _);
     }

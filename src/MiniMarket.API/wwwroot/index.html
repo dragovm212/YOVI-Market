@@ -7,14 +7,15 @@
   <script src="/js/appearance.js"></script>
   <link rel="stylesheet" href="/css/app-theme.css">
   <link rel="stylesheet" href="/css/store.css">
-<link rel="stylesheet" href="/css/modules.css"></head>
+<link rel="stylesheet" href="/css/modules.css">
+<link rel="stylesheet" href="/css/presentations.css"></head>
 <body class="general-page products-page">
   <header id="app-header" class="marketBar"></header>
   <div class="layout">
     
     <main>
       <div class="breadcrumb">INICIO&nbsp; / &nbsp;CATÁLOGO</div>
-      <div class="heading"><div><h1>Productos</h1><div class="muted">Administra el catálogo, los precios y el stock de tu tienda.</div></div><button class="primary" id="addButton">＋&nbsp; Agregar producto</button></div>
+      <div class="heading"><div><h1>Productos</h1><div class="muted">Administra el catálogo, los precios y el stock de tu tienda.</div></div><div class="combo-access"><a class="button secondary" href="/combos.html">Combos</a> <button class="primary" id="addButton">＋&nbsp; Agregar producto</button></div></div>
       <details class="panel" id="excelImport">
         <summary>Importar productos desde Excel</summary>
         <form id="importProducts" class="settings-actions">
@@ -37,7 +38,7 @@
       <div class="field full"><label for="name">Nombre *</label><input id="name" maxlength="160" required placeholder="Ej. Arroz extra 1 kg"></div>
       <div class="field"><label for="category">Categoría de caja</label><input id="category" maxlength="40" list="categories" placeholder="Ej. Bebidas"><datalist id="categories"><option>Bebidas</option><option>Abarrotes</option><option>Panadería</option><option>Lácteos</option><option>Snacks</option><option>Limpieza</option><option>Frutas</option></datalist></div>
       <div class="field"><label for="unit">Venta por</label><select class="utility" id="unit"><option value="unit">Unidad</option><option value="kg">Kilo (kg)</option></select></div>
-      <div class="field"><label for="expiry">Próximo vencimiento</label><input type="date" id="expiry"></div>
+      <div class="field"><label for="expiry">Próximo vencimiento</label><input type="date" id="expiry" aria-describedby="expiryHint"><small id="expiryHint" hidden>Hay varios lotes. Edita sus fechas en Inventario → Kardex.</small></div>
       <div class="field"><label for="promo">Oferta (%)</label><input id="promo" type="number" min="0" max="99.99" step="0.01" value="0"></div>
       <div class="field"><label for="promoEnd">Último día de oferta</label><input id="promoEnd" type="date"></div>
       <div class="field full"><label for="code">Código de barras o QR</label><input id="code" maxlength="80" placeholder="Escanea o escribe el código"><button type="button" class="small" id="makeCode">Generar código interno EAN-13</button></div>
@@ -45,7 +46,13 @@
       <div class="field"><label for="purchaseCost">Costo de compra (S/) *</label><input id="purchaseCost" type="number" min="0" step="0.01" required></div>
       <div class="field"><label for="stock">Stock actual *</label><input id="stock" type="number" min="0" step="1" required></div>
       <div class="field"><label for="minimumStock">Avisar cuando llegue a *</label><input id="minimumStock" type="number" min="0" step="1" required value="5"></div>
-    </div><div class="message" id="formMessage"></div><div class="modal-actions"><button type="button" class="secondary" id="cancelButton">Cancelar</button><button class="primary" type="submit" id="saveButton">Guardar producto</button></div></form>
+    </div>
+    <section id="presentationEditor">
+      <div class="variant-heading"><h3>Presentaciones</h3><button type="button" class="utility" id="addPresentation">＋ Agregar</button></div>
+      <p>La unidad normal usa el precio de arriba. Todas comparten stock y oferta. Deja el código vacío para usar el mismo.</p>
+      <div id="variantRows"></div>
+    </section>
+    <div class="message" id="formMessage" role="alert"></div><div class="modal-actions"><button type="button" class="secondary" id="cancelButton">Cancelar</button><button class="primary" type="submit" id="saveButton">Guardar producto</button></div></form>
   </section></div>
   <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script src="/js/catalog.js"></script>
@@ -69,14 +76,16 @@
         if (filter === 'low' && p.stock > p.minimumStock) return false;
         if (filter === 'expiry' && !expiryLabel(p)) return false;
         if (filter === 'promo' && p.effectivePrice >= p.salePrice) return false;
-        return (p.category || '').toLowerCase().includes(query) || p.name.toLowerCase().includes(query) || (p.code || '').toLowerCase().includes(query);
+        return [p.category,p.name,p.code,...(p.presentations||[]).flatMap(v=>[v.name,v.code])]
+          .some(value=>(value || '').toLowerCase().includes(query));
       });
       document.querySelector('#activeCount').textContent = products.length;
       document.querySelector('#lowCount').textContent = products.filter(p => p.stock <= p.minimumStock).length;
       document.querySelector('#stockValue').textContent = money(products.reduce((sum, p) => sum + p.purchaseCost * p.stock, 0));
       document.querySelector('#productCount').textContent = `${visible.length} producto${visible.length === 1 ? '' : 's'}`;
       body.innerHTML = visible.length ? visible.map(p => `<tr>
-        <td><div class="product-name">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category || "")}</small><div class="code">${p.code ? `Código ${escapeHtml(p.code)}` : 'Sin código registrado'}</div></td>
+        <td><div class="product-name">${escapeHtml(p.name)}</div><small>${escapeHtml(p.category || "")}</small><div class="code">${p.code ? `Código ${escapeHtml(p.code)}` : 'Sin código registrado'}</div>
+        ${(p.presentations||[]).map(v=>'<span class="variant-tag">'+escapeHtml(v.name)+' · '+money(v.effectivePrice)+'</span>').join('')}</td>
         <td>${money(p.effectivePrice)}${p.byWeight ? ' / kg' : ''} ${p.effectivePrice < p.salePrice ? '<s>'+money(p.salePrice)+'</s>' : ''}</td><td>${money(p.purchaseCost)}</td>
         <td class="${p.stock <= p.minimumStock ? 'low' : ''}">${p.stock}${p.byWeight ? " kg" : ""}</td>
         <td>${p.stock <= p.minimumStock ? '<span class="badge">Stock bajo</span>' : '<span class="available">Disponible</span>'}${expiryLabel(p)}</td>
@@ -100,11 +109,14 @@
       document.querySelector('#stock').value = product?.stock ?? 0;
       document.querySelector('#minimumStock').value = product?.minimumStock ?? 5;
       document.querySelector('#expiry').value = product?.expiresOn ?? '';
+      document.querySelector('#expiry').disabled = !!product?.hasMultipleLots;
+      document.querySelector('#expiryHint').hidden = !product?.hasMultipleLots;
       document.querySelector('#category').value = product?.category ?? '';
       document.querySelector('#promo').value = product?.promoPercent ?? 0;
       document.querySelector('#promoEnd').value = product?.promoEnd ?? '';
       unit.value = product?.byWeight ? 'kg' : 'unit';
       unit.disabled = !!product;
+      resetPresentations(product?.presentations || []);
       unit.onchange();
       backdrop.dataset.stock = product?.stock ?? '';
       document.querySelector('#formMessage').textContent = '';
@@ -140,6 +152,7 @@
         purchaseCost: Number(document.querySelector('#purchaseCost').value),
         stock: Number(document.querySelector('#stock').value),
         byWeight: unit.value === 'kg',
+        presentations: readPresentations(),
         expiresOn: document.querySelector('#expiry').value || null,
         category: document.querySelector('#category').value.trim(),
         promoPercent: Number(document.querySelector('#promo').value),

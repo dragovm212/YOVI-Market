@@ -1,6 +1,6 @@
 namespace MiniMarket.Domain.Sales;
 
-public sealed class Sale
+public sealed partial class Sale
 {
     private Sale() { }
 
@@ -15,21 +15,21 @@ public sealed class Sale
         Number = number.Trim();
         Items = saleItems;
         PaymentMethod = paymentMethod;
-        Subtotal = decimal.Round(saleItems.Sum(item => item.LineTotal), 2, MidpointRounding.AwayFromZero);
-        if (discount < 0 || (discount > 0 && discount >= Subtotal) || decimal.Round(discount, 2) != discount)
-            throw new ArgumentException("El descuento debe ser menor que el importe de los productos.");
+        var priced = saleItems.Sum(item => item.LineTotal);
+        Subtotal = priced + saleItems.Sum(item => item.Discount);
+        ValidateDiscount(priced, discount);
         if (discount > 0)
         {
             decimal allocated = 0, running = 0;
             foreach (var item in saleItems)
             {
                 running += item.LineTotal;
-                var target = decimal.Round(running * discount / Subtotal, 2, MidpointRounding.AwayFromZero);
+                var target = decimal.Round(running * discount / priced, 2, MidpointRounding.AwayFromZero);
                 item.ApplyDiscount(target - allocated);
                 allocated = target;
             }
         }
-        Total = Subtotal - discount;
+        Total = priced - discount;
         Cashier = cashier;
         PaymentMethod = paymentMethod;
         if (new[] { card, wallet, amountReceived }.Any(x => x < 0 || decimal.Round(x, 2) != x || x > 9999999999m))
@@ -59,6 +59,12 @@ public sealed class Sale
         CreatedAtUtc = DateTime.UtcNow;
     }
 
+    internal static void ValidateDiscount(decimal subtotal, decimal discount)
+    {
+        if (discount < 0 || (discount > 0 && discount >= subtotal) || decimal.Round(discount, 2) != discount)
+            throw new ArgumentException("El descuento debe ser menor que el importe de los productos.");
+    }
+
     public int Id { get; private set; }
     public string Number { get; private set; } = string.Empty;
     public DateTime CreatedAtUtc { get; private set; }
@@ -78,5 +84,5 @@ public sealed class Sale
     public ICollection<SaleItem> Items { get; private set; } = new List<SaleItem>();
     public SaleCancellation? Cancellation { get; private set; }
 
-    public void Cancel(string reason) => Cancellation = new SaleCancellation(Id, reason);
+    public void Cancel(string reason, string? operatorName = null) => Cancellation = new SaleCancellation(Id, reason, operatorName);
 }

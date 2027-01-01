@@ -12,7 +12,7 @@ public sealed record StockMovementDto(
     string Reason,
     DateTime CreatedAtUtc);
 
-public sealed record AdjustStockRequest(decimal QuantityChange, string Reason);
+public sealed record AdjustStockRequest(decimal QuantityChange, string Reason, bool Waste = false, Guid? LotId = null, decimal? ExpectedLotQuantity = null);
 
 public sealed class InventoryService(IProductRepository repository)
 {
@@ -34,8 +34,17 @@ public sealed class InventoryService(IProductRepository repository)
         var product = await repository.GetByIdAsync(productId, cancellationToken);
         if (product is null || !product.IsActive) return null;
 
-        product.ChangeStock(product.Stock + request.QuantityChange);
-        var movement = new StockMovement(productId, request.QuantityChange, StockMovementType.Adjustment, request.Reason);
+        if (request.Waste && request.ExpectedLotQuantity.HasValue &&
+            product.ActiveLots().SingleOrDefault(l => l.Id == request.LotId)?.Quantity != request.ExpectedLotQuantity)
+            throw new OperationConflictException("El saldo del lote cambió. Consulta el kardex antes de registrar la merma.");
+
+        StockMovement movement;
+        if (request.Waste) movement = StockMovement.Waste(product, request.QuantityChange, request.Reason, request.LotId);
+        else
+        {
+            product.ChangeStock(product.Stock + request.QuantityChange);
+            movement = StockMovement.Record(product, request.QuantityChange, StockMovementType.Adjustment, request.Reason);
+        }
         await repository.AddStockMovementAsync(movement, cancellationToken);
         await repository.SaveChangesAsync(cancellationToken);
         return new StockMovementDto(movement.Id, productId, product.Name, movement.QuantityChange, movement.Type.ToString(), movement.Reason, movement.CreatedAtUtc);

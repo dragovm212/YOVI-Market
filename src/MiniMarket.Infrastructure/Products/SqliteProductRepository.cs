@@ -9,13 +9,14 @@ namespace MiniMarket.Infrastructure.Products;
 public sealed class SqliteProductRepository(MiniMarketDbContext dbContext) : IProductRepository
 {
     public async Task<IReadOnlyList<Product>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await dbContext.Products.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync(cancellationToken);
+        await dbContext.Products.AsNoTracking().Include(x => x.Presentations).Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync(cancellationToken);
 
     public Task<Product?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        dbContext.Products.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        dbContext.Products.Include(x => x.Presentations).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public Task<Product?> GetByCodeAsync(string code, CancellationToken cancellationToken = default) =>
-        dbContext.Products.FirstOrDefaultAsync(x => x.Code == code, cancellationToken);
+        dbContext.Products.FirstOrDefaultAsync(x => EF.Functions.Collate(x.Code!, "NOCASE") == code ||
+            x.Presentations.Any(p => EF.Functions.Collate(p.Code!, "NOCASE") == code), cancellationToken);
 
     public async Task AddAsync(Product product, CancellationToken cancellationToken = default) =>
         await dbContext.Products.AddAsync(product, cancellationToken);

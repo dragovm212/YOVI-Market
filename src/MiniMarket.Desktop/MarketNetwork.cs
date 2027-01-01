@@ -10,14 +10,21 @@ namespace MiniMarket.Desktop;
 
 internal sealed record NetworkOptions(string Role = "local", string? Address = null, string? Fingerprint = null,
     string? Token = null, string? Station = null, string? ServerName = null);
-internal sealed record PairRequest(string Code);
+internal sealed record PairRequest(string Code, string? Station = null);
+internal sealed record StationAction(string? Station = null, bool Confirmed = false, bool Mobile = false);
+internal sealed record AddressCheck(string? Address = null);
 internal sealed record ConnectRequest(string Address, string Code);
 
-internal sealed class MarketNetwork(string directory, string appDirectory)
+internal sealed class MarketNetwork(string directory, string appDirectory, int lanPort = MarketNetwork.Port)
 {
     internal const int Port = 17837;
+    internal int LanPort { get; } = lanPort;
+    private const string ProtectedPrefix = "dpapi:";
+    private readonly Dictionary<string, DateTimeOffset> contacts = new();
+    private string? pairingStation;
+    private bool pairingMobile;
     private readonly object gate = new();
-    private readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
     private string SettingsPath => Path.Combine(directory, "network.json");
     private string StationsPath => Path.Combine(directory, "stations.json");
     private string? pairingSecret;
@@ -30,38 +37,73 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
     {
         var path = Path.Combine(directory, "network.json");
         if (File.Exists(path))
-            return JsonSerializer.Deserialize<NetworkOptions>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new();
+        {
+            var saved = JsonSerializer.Deserialize<NetworkOptions>(File.ReadAllText(path), json) ?? new();
+            if (saved.Role != "caja" || saved.Token is not { Length: > 0 } token) return saved;
+            if (!token.StartsWith(ProtectedPrefix, StringComparison.Ordinal))
+            {
+                // Upgrade the original file atomically, retaining the same station and token.
+                SaveOptions(path, saved);
+                return saved;
+            }
+            try
+            {
+                var bytes = ProtectedData.Unprotect(Convert.FromBase64String(token[ProtectedPrefix.Length..]),
+                    null, DataProtectionScope.CurrentUser);
+                try { return saved with { Token = Encoding.UTF8.GetString(bytes) }; }
+                finally { CryptographicOperations.ZeroMemory(bytes); }
+            }
+            catch (Exception ex) when (ex is CryptographicException or FormatException)
+            {
+                // Different Windows profile. Keep the station so a new code can restore it.
+                return saved with { Token = null };
+            }
+        }
         var marker = Path.Combine(appDirectory, "installation-role.txt");
         var role = File.Exists(marker) ? File.ReadAllText(marker).Trim() : "local";
         return new(role is "principal" or "caja" ? role : "local");
     }
 
+    private static void SaveOptions(string path, NetworkOptions value)
+    {
+        if (value.Token is not { } token) { Save(path, value); return; }
+        var bytes = Encoding.UTF8.GetBytes(token);
+        try
+        {
+            var encrypted = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
+            Save(path, value with { Token = ProtectedPrefix + Convert.ToBase64String(encrypted) });
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    }
+
     internal void SetRole(string role)
     {
         if (role is not ("local" or "principal" or "caja")) throw new ArgumentException("Elige un modo válido.");
-        lock (gate) Save(SettingsPath, Options.Role == role ? Options : new NetworkOptions(role));
+        lock (gate) if (Options.Role != role) SaveOptions(SettingsPath, new NetworkOptions(role));
     }
 
     internal void SaveConnection(string address, string fingerprint, string token, string station, string? serverName = null)
     {
         if (Options.Role != "caja") throw new ArgumentException("Activa el modo Caja adicional antes de emparejar.");
-        lock (gate) Save(SettingsPath, new NetworkOptions("caja", address, fingerprint, token, station, serverName));
+        lock (gate) SaveOptions(SettingsPath, new NetworkOptions("caja", address, fingerprint, token, station, serverName));
     }
 
-    private NetworkOptions? lastKnown;
+    private volatile NetworkOptions? lastKnown;
     internal string? ActiveAddress => lastKnown?.Address ?? Options.Address;
     internal string? ServerName => lastKnown?.ServerName ?? Options.ServerName;
 
     internal void RememberServer(string address, string name)
     {
-        if (name.Length is < 1 or > 63 || !name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-')) return;
+        // A verified address is useful even for Windows names that cannot be resolved via DNS.
+        var validName = name.Length is >= 1 and <= 63 && name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-');
         lock (gate)
         {
-            if (address == ActiveAddress && name == ServerName) return;
+            var host = validName ? name : ServerName;
+            if (address == ActiveAddress && host == ServerName) return;
             var current = ReadOptions(directory, appDirectory);
             if (current.Role != "caja" || current.Token != Options.Token) return;
-            var updated = current with { Address = address, ServerName = name };
-            Save(SettingsPath, updated);
+            var updated = current with { Address = address, ServerName = host };
+            SaveOptions(SettingsPath, updated);
             lastKnown = updated;
         }
     }
@@ -80,31 +122,75 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
         return Certificate = X509CertificateLoader.LoadPkcs12FromFile(pfx, null);
     }
 
-    internal string GeneratePairingCode()
+    internal StationStatus[] Stations()
+    {
+        lock (gate)
+        {
+            var now = DateTimeOffset.UtcNow;
+            return ReadStations().Select(s =>
+            {
+                DateTimeOffset? seen = contacts.TryGetValue(s.Station, out var time) ? time : null;
+                return new StationStatus(s.Station, s.Revoked, seen, !s.Revoked && seen is { } last &&
+                    now - last < TimeSpan.FromSeconds(30));
+            }).ToArray();
+        }
+    }
+
+    internal bool Revoke(string station)
+    {
+        lock (gate)
+        {
+            var stations = ReadStations();
+            var index = stations.FindIndex(s => s.Station == station);
+            if (index < 0) return false;
+            stations[index] = new(station, "", true);
+            Save(StationsPath, stations);
+            contacts.Remove(station);
+            if (pairingStation == station) pairingSecret = null;
+            return true;
+        }
+    }
+
+    internal string GeneratePairingCode(string? station = null, bool mobile = false)
     {
         if (Certificate is not { } certificate) throw new ArgumentException("Activa el modo PC principal para generar un código.");
         lock (gate)
         {
+            if (station is not null && !ReadStations().Any(s => s.Station == station))
+                throw new ArgumentException("La caja indicada no existe.");
+            if (station != null && IsMobile(station) != mobile)
+                throw new ArgumentException("El código debe corresponder al tipo de equipo.");
+            pairingMobile = mobile;
+            pairingStation = station;
             pairingSecret = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
             expiry = DateTimeOffset.UtcNow.AddMinutes(5);
             return certificate.GetCertHashString(HashAlgorithmName.SHA256) + "." + pairingSecret;
         }
     }
 
-    internal StationCredentials? Pair(string code)
+    internal static bool IsMobile(string? station) => station?.StartsWith('M') == true;
+
+    internal StationCredentials? Pair(string code, string? expectedStation = null, bool mobile = false)
     {
         lock (gate)
         {
-            if (pairingSecret is null || DateTimeOffset.UtcNow >= expiry || !EqualsSecret(pairingSecret, code))
+            if (pairingSecret is null || pairingMobile != mobile || DateTimeOffset.UtcNow >= expiry || !EqualsSecret(pairingSecret, code))
                 return null;
             var stations = ReadStations();
-            var next = stations.Count + 1;
-            if (next > 9999) throw new InvalidOperationException("Se alcanzó el límite de cajas registradas.");
-            var id = "C" + next.ToString("D4", CultureInfo.InvariantCulture);
+            if (expectedStation != null && expectedStation != pairingStation) return null;
+            var index = stations.FindIndex(s => s.Station == pairingStation);
+            if (pairingStation != null && index < 0) return null;
+            var next = stations.Count(s => IsMobile(s.Station) == mobile) + 1;
+            if (index < 0 && next > 9999) throw new InvalidOperationException("Se alcanzó el límite de cajas registradas.");
+            var id = pairingStation ?? (mobile ? "M" : "C") + next.ToString("D4", CultureInfo.InvariantCulture);
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            stations.Add(new(id, HashToken(token)));
+            var entry = new StoredStation(id, HashToken(token));
+            if (index < 0) stations.Add(entry);
+            else stations[index] = entry;
             Save(StationsPath, stations);
+            contacts.Remove(id);
             pairingSecret = null;
+            pairingStation = null;
             return new(id, token, Environment.MachineName);
         }
     }
@@ -114,21 +200,25 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
         if (token.Length != 64) return null;
         var digest = HashToken(token);
         lock (gate)
-            return ReadStations().FirstOrDefault(station => EqualsSecret(station.TokenHash, digest))?.Station;
+        {
+            var id = ReadStations().FirstOrDefault(station => !station.Revoked && EqualsSecret(station.TokenHash, digest))?.Station;
+            if (id != null) contacts[id] = DateTimeOffset.UtcNow;
+            return id;
+        }
     }
 
     internal static bool EqualsSecret(string expected, string provided) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(provided));
 
-    private static string HashToken(string token) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
+    internal static string HashToken(string token) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 
-    internal static Uri ParseAddress(string address)
+    internal Uri ParseAddress(string address)
     {
         if (!IPAddress.TryParse(address.Trim(), out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
             throw new ArgumentException("Escribe la dirección IPv4 de la PC principal, por ejemplo 192.168.1.20.");
         if (!IsPrivate(ip))
             throw new ArgumentException("Usa una dirección privada de la red local.");
-        return new Uri($"https://{ip}:{Port}");
+        return new Uri($"https://{ip}:{LanPort}");
     }
 
     internal static bool IsPrivate(IPAddress? ip)
@@ -168,7 +258,7 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
         ? JsonSerializer.Deserialize<List<StoredStation>>(File.ReadAllText(StationsPath), json) ?? []
         : [];
 
-    private void Save<T>(string target, T value)
+    private static void Save<T>(string target, T value)
     {
         var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -179,7 +269,11 @@ internal sealed class MarketNetwork(string directory, string appDirectory)
         finally { File.Delete(temporary); }
     }
 
-    private sealed record StoredStation(string Station, string TokenHash);
+    internal sealed record StationStatus(string Station, bool Revoked, DateTimeOffset? LastSeen, bool Recent)
+    {
+        public bool Mobile => IsMobile(Station);
+    }
+    private sealed record StoredStation(string Station, string TokenHash, bool Revoked = false);
     internal sealed record StationCredentials(string Station, string Token, string? ServerName = null);
 }
 

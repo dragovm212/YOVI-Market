@@ -1,6 +1,6 @@
 namespace MiniMarket.Domain.Products;
 
-public sealed class Product
+public sealed partial class Product
 {
     private Product() { }
 
@@ -24,9 +24,42 @@ public sealed class Product
 
     public decimal PromoPercent { get; private set; }
     public DateOnly? PromoEnd { get; private set; }
-    public decimal EffectivePrice => PromoPercent > 0 && PromoEnd >= DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5))
-        ? decimal.Round(SalePrice * (100 - PromoPercent) / 100, 2, MidpointRounding.AwayFromZero)
-        : SalePrice;
+    public decimal EffectivePrice => PriceFor(null);
+    private readonly List<ProductPresentation> _presentations = [];
+    public IReadOnlyCollection<ProductPresentation> Presentations => _presentations;
+
+    public decimal PriceFor(ProductPresentation? presentation)
+    {
+        var price = presentation?.SalePrice ?? SalePrice;
+        return PromoPercent > 0 && PromoEnd >= DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5))
+            ? decimal.Round(price * (100 - PromoPercent) / 100, 2, MidpointRounding.AwayFromZero)
+            : price;
+    }
+
+    public void SetPresentations(IReadOnlyList<PresentationSpec> specs)
+    {
+        if (ByWeight && specs.Count > 0)
+            throw new ArgumentException("Las presentaciones por unidad no aplican a productos por kilo.");
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Normal" };
+        var retained = new HashSet<int>();
+        foreach (var spec in specs)
+        {
+            if (spec is null || string.IsNullOrWhiteSpace(spec.Name) || spec.Name.Trim().Length > 40)
+                throw new ArgumentException("Escribe un nombre de hasta 40 caracteres para cada presentación.");
+            if (!names.Add(spec.Name.Trim()))
+                throw new ArgumentException("Usa nombres distintos. Normal ya corresponde a la unidad.");
+            if (spec.Id is not { } id)
+                _presentations.Add(new ProductPresentation(spec));
+            else
+            {
+                var existing = _presentations.SingleOrDefault(p => p.Id == id && id > 0);
+                if (existing is null || !retained.Add(id))
+                    throw new ArgumentException("Revisa las presentaciones. Vuelve a abrir el producto.");
+                existing.Update(spec);
+            }
+        }
+        _presentations.RemoveAll(p => p.Id != 0 && !retained.Contains(p.Id));
+    }
 
     public void SetPromotion(decimal percent, DateOnly? end)
     {
@@ -46,7 +79,6 @@ public sealed class Product
     public bool ByWeight { get; private set; }
     public DateOnly? ExpiresOn { get; private set; }
 
-    public void SetExpiry(DateOnly? date) => ExpiresOn = date;
 
     public void ValidateQuantity(decimal value)
     {
@@ -69,13 +101,6 @@ public sealed class Product
         SalePrice = salePrice;
         PurchaseCost = purchaseCost;
         MinimumStock = minimumStock;
-    }
-
-    public void ChangeStock(decimal newStock)
-    {
-        if (newStock < 0) throw new ArgumentException("El ajuste dejaría el stock por debajo de cero.");
-        ValidateQuantity(newStock);
-        Stock = newStock;
     }
 
     public void Deactivate() => IsActive = false;

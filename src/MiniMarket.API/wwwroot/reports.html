@@ -17,7 +17,8 @@
       <section class="rank-grid"><article class="panel"><h2>Más vendidos por importe</h2><div id="topSales"></div></article>
         <article class="panel"><h2>Menos vendidos por importe</h2><div id="bottomSales"></div></article></section>
       <section class="reports-grid"><article class="report-card"><div class="report-icon">XLSX</div><h2>Reporte de ventas</h2><p>Detalle por producto con fecha, cantidades, precio, costo, venta, utilidad bruta y forma de pago.</p><button class="button" id="exportSales">Descargar Excel de ventas</button></article><article class="report-card"><div class="report-icon">−</div><h2>Reporte de gastos</h2><p>Detalle de los gastos registrados en el periodo seleccionado, agrupables por categoría en Excel.</p><button class="button" id="exportExpenses">Descargar Excel de gastos</button></article><article class="report-card"><div class="report-icon">▤</div><h2>Inventario actual</h2><p>Catálogo activo con códigos, precios, costos, existencias y valor del inventario al costo.</p><button class="button secondary" id="exportInventory">Descargar Excel de inventario</button></article></section>
-      <div class="note"><strong>Utilidad neta estimada:</strong> ingresos menos costo de los productos vendidos y gastos registrados. Es un reporte administrativo; no incluye cálculo tributario ni reemplaza la contabilidad formal.</div>
+      <div class="note" id="profitDetail"></div>
+      <div class="note">La ganancia neta descuenta el costo de lo vendido, los gastos y las mermas registradas. Los retiros se muestran en Caja.</div>
     </main></div>
   <script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
   <script>
@@ -57,6 +58,7 @@
       document.querySelector('#revenue').textContent = money(summary.revenue);
       document.querySelector('#expensesTotal').textContent = money(summary.expensesTotal);
       document.querySelector('#netProfit').textContent = money(summary.netProfit);
+      document.querySelector('#profitDetail').textContent = 'Costo de ventas ' + money(summary.cost) + ' · Ganancia bruta ' + money(summary.grossProfit) + ' · Mermas ' + money(summary.waste) + (summary.linesWithoutCost ? ' · Hay ventas con costo cero. Revisa la ganancia.' : '');
     }
     async function download(path, filename) {
       document.querySelector('#error').textContent = '';

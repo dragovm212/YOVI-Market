@@ -38,14 +38,22 @@ public static class MiniMarketHost
         builder.Services.AddScoped<ProductService>();
         builder.Services.AddScoped<ExcelProductImport>();
         builder.Services.AddScoped<InventoryService>();
+        builder.Services.AddScoped<IPurchaseRepository, SqlitePurchaseRepository>();
+        builder.Services.AddScoped<PurchaseService>();
+        builder.Services.AddScoped<StockLedgerReport>();
         builder.Services.AddScoped<ISaleRepository, SqliteSaleRepository>();
         builder.Services.AddScoped<SaleService>();
+        builder.Services.AddScoped<IComboRepository, SqliteComboRepository>();
+        builder.Services.AddScoped<IHeldSaleRepository, SqliteHeldSaleRepository>();
+        builder.Services.AddScoped<HeldSaleService>();
         builder.Services.AddScoped<ICashClosingRepository, SqliteCashClosingRepository>();
         builder.Services.AddScoped<CashClosingService>();
         builder.Services.AddScoped<IExcelReportService, ClosedXmlReportService>();
         builder.Services.AddSingleton<IPrinterStatusService, WindowsPrinterStatusService>();
         builder.Services.AddScoped<IExpenseRepository, SqliteExpenseRepository>();
         builder.Services.AddScoped<ExpenseService>();
+        builder.Services.AddScoped<IProfitRepository, SqliteProfitRepository>();
+        builder.Services.AddScoped<SqliteRegisterReader>();
         builder.Services.AddScoped<ReportSummaryService>();
         builder.Services.AddSingleton(new SqliteDailyBackup(connectionString, () => storage.Backup));
         builder.Services.AddHostedService<DailyBackupWorker>();
@@ -76,10 +84,12 @@ public static class MiniMarketHost
             database = "SQLite"
         }));
 
-        app.MapGet("/api/products", async (ProductService products, HttpContext context, CancellationToken cancellationToken) =>
+        app.MapGet("/api/products", async (ProductService products, HttpContext context, MiniMarketDbContext db, CancellationToken cancellationToken, bool includeCombos = false) =>
         {
             var rows = await products.GetAllAsync(cancellationToken);
-            return Results.Ok(StoreAccess.IsCashier(context) ? rows.Select(p => p with { PurchaseCost = 0 }) : rows);
+            var visible = StoreAccess.IsCashier(context) ? rows.Select(p => p with { PurchaseCost = 0 }) : rows;
+            if (!includeCombos) return Results.Ok(visible);
+            return Results.Ok(visible.Cast<object>().Concat(await DealsAndRefunds.Catalog(db, cancellationToken)));
         });
         app.MapGet("/api/products/{id:int}", GetProductById);
         app.MapGet("/api/products/import-template.xlsx", () => Results.File(ExcelProductImport.Template(),
@@ -112,12 +122,25 @@ public static class MiniMarketHost
             closing.ReadAsync(cancellationToken));
         app.MapPost("/api/cash-closing", (CashClosingRequest request, CashClosingService closing, CancellationToken cancellationToken) =>
             closing.CloseAsync(request.Counted ?? throw new ArgumentException("Ingresa el efectivo contado."), cancellationToken));
-        app.MapPost("/api/sales/{id:int}/cancel", async (int id, CancelSaleRequest request, SaleService sales, MiniMarketDbContext db, CancellationToken cancellationToken) =>
+        app.MapPost("/api/sales/{id:int}/cancel", async (int id, CancelSaleRequest request, SaleService sales, MiniMarketDbContext db, HttpContext ctx, CancellationToken cancellationToken) =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             if (await db.Collections.AnyAsync(c => c.SaleId == id, cancellationToken))
                 throw new MiniMarket.Application.OperationConflictException("Hay abonos en esta venta. No se puede anular.");
-            var sale = await sales.CancelAsync(id, request, cancellationToken);
+            if (request.RequireOpenShift)
+            {
+                var original = await db.Sales.Where(s => s.Id == id && s.Cancellation == null)
+                    .Select(s => new { s.Cash, s.Number }).SingleOrDefaultAsync(cancellationToken);
+                if (original?.Cash > 0)
+                {
+                    var station = original.Number.Split('-') is ["V", var box, ..] && original.Number.Count(c => c == '-') >= 2
+                        ? box : "P0001";
+                    if (!await db.Shifts.AnyAsync(s => s.Station == station && s.ClosedUtc == null, cancellationToken))
+                        throw new MiniMarket.Application.OperationConflictException(
+                            $"Abre un turno en la caja {station} antes de devolver el efectivo de la venta.");
+                }
+            }
+            var sale = await sales.CancelAsync(id, request, cancellationToken, StoreAccess.Cashier(ctx));
             await transaction.CommitAsync(cancellationToken);
             return sale is null ? Results.NotFound() : Results.Ok(sale);
         });
@@ -133,6 +156,10 @@ public static class MiniMarketHost
         app.MapGet("/api/devices/printers", GetPrinters);
         app.MapStorageEndpoints();
         app.MapStoreOperations();
+        app.MapRegisterApi();
+        app.MapStockLedger();
+        app.MapDealsAndRefunds();
+        app.MapRegisters();
         app.MapInsights();
         app.MapGemini();
         app.MapInventoryCounts();
@@ -157,9 +184,11 @@ public static class MiniMarketHost
         return Results.Created($"/api/products/{product.Id}", product);
     }
 
-    static async Task<IResult> UpdateProduct(int id, UpdateProductRequest request, ProductService products, CancellationToken cancellationToken)
+    static async Task<IResult> UpdateProduct(int id, UpdateProductRequest request, ProductService products, MiniMarketDbContext db, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var product = await products.UpdateAsync(id, request, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return product is null ? Results.NotFound() : Results.Ok(product);
     }
 
@@ -175,9 +204,21 @@ public static class MiniMarketHost
         return movement is null ? Results.NotFound() : Results.Created("/api/inventory/movements", movement);
     }
 
-    static async Task<IResult> GetSaleById(int id, HttpContext context, SaleService sales, CancellationToken cancellationToken)
+    static async Task<IResult> GetSaleById(int id, HttpContext context, SaleService sales, MiniMarketDbContext db, CancellationToken cancellationToken, bool original = false)
     {
         var sale = await sales.GetByIdAsync(id, cancellationToken);
+        if (original && sale != null)
+        {
+            var json = await db.SaleRefunds.Where(r => r.SaleId == id && r.OriginalJson != null)
+                .Select(r => r.OriginalJson).SingleOrDefaultAsync(cancellationToken);
+            if (json != null)
+            {
+                var originalSale = System.Text.Json.JsonSerializer.Deserialize<SaleDto>(json)!;
+                sale = originalSale with { CancelledAtUtc = sale.CancelledAtUtc,
+                    CancellationReason = sale.CancellationReason,
+                    ReturnedCents = MiniMarket.Domain.Sales.StoreMoney.Cents(originalSale.Total - sale.Total) };
+            }
+        }
         return sale is null ? Results.NotFound() : Results.Ok(StoreOperations.VisibleSale(context, sale));
     }
 
@@ -208,9 +249,13 @@ public static class MiniMarketHost
         return Results.Ok(await expenses.GetBetweenAsync(from, to, cancellationToken));
     }
 
-    static async Task<IResult> CreateExpense(CreateExpenseRequest request, ExpenseService expenses, CancellationToken cancellationToken)
+    static async Task<IResult> CreateExpense(CreateExpenseRequest request, ExpenseService expenses, MiniMarketDbContext db, HttpContext ctx, CancellationToken cancellationToken)
     {
-        var expense = await expenses.CreateAsync(request, cancellationToken);
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        var station = request.PaymentMethod == Domain.Sales.PaymentMethod.Cash
+            ? await Registers.PaymentStation(ctx, db, request.ShiftId, cancellationToken) : StoreAccess.Station(ctx);
+        var expense = await expenses.CreateAsync(request, cancellationToken, station);
+        await tx.CommitAsync(cancellationToken);
         return Results.Created($"/api/expenses/{expense.Id}", expense);
     }
 

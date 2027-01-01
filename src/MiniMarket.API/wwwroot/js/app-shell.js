@@ -2,12 +2,12 @@
 (() => {
   const host = document.getElementById('app-header');
   const modules = [
-    ['pos','Caja'], ['sales','Ventas'], ['index','Productos'], ['inventory','Inventario'],
-    ['count','Conteo'], ['purchases','Compras'], ['suppliers','Proveedores'], ['expenses','Gastos'],
+    ['summary','Resumen'], ['pos','Vender'], ['sales','Ventas'], ['register','Caja'], ['index','Productos'], ['inventory','Inventario'],
+    ['combos','Combos'], ['kardex','Kardex'], ['count','Conteo'], ['purchases','Compras'], ['suppliers','Proveedores'], ['expenses','Gastos'],
     ['debts','Fiados'], ['prices','Precios'], ['statistics','Estadísticas'], ['reports','Reportes'],
     ['operators','Usuarios'], ['assistant','YOVI IA']
   ];
-  const primary = ['pos','sales','index','inventory','statistics','assistant'];
+  const primary = ['summary','pos','sales','register','index','inventory','assistant'];
   const storeViews = ['purchases','suppliers','debts','prices','operators'];
   const path = location.pathname.split('/').pop().replace(/\.html$/,'') || 'index';
   const view = new URLSearchParams(location.search).get('view');
@@ -20,6 +20,8 @@
   }
   const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
   const symbols = {
+    summary:icon('M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z'),
+    register:icon('M3 13h18v7H3z M5 13l2-6h10l2 6 M10 17h4 M12 7V3h7v4z'),
     pos:icon('M2 3h3l3 13h11l3-10H6 M9 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0'),
     sales:icon('M5 2l3 2 4-2 4 2 3-2v20l-3-2-4 2-4-2-3 2z M9 9h6 M9 13h5'),
     statistics:icon('M3 3v17h18 M7 14l4-5 3 2 6-7 M16 4h4v4'),
@@ -32,7 +34,7 @@
   const lock = icon('M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2');
   const arrow = icon('M9 5l7 7-7 7');
   host.innerHTML =
-    '<a class="marketHome" href="/pos.html" aria-label="Ir a caja"><img alt="YOVI Market" src="/yovi-logo.png"></a>' +
+    '<a class="marketHome" href="/pos.html" aria-label="Ir a vender"><img alt="YOVI Market" src="/yovi-logo.png"></a>' +
     '<div class="moduleRail"><button class="railBack" aria-label="Pestañas anteriores">'+arrow+'</button>' +
     '<nav id="navigation" aria-label="Secciones de YOVI Market"></nav>' +
     '<button class="railNext" aria-label="Pestañas siguientes">'+arrow+'</button></div>' +
@@ -79,7 +81,7 @@
       catch { /* A custom Windows time zone may be unknown to this WebView. */ }
     }
     const settings = !session.cashier || session.station !== 'P0001';
-    const allowed = modules.filter(([k])=> !session.cashier || k==='pos' || k==='sales');
+    const allowed = modules.filter(([k])=> k==='summary' ? session.owner : !session.cashier || k==='pos' || k==='sales' || k==='register');
     if (!allowed.some(([k])=>k===active) && !(settings && active==='settings')) {
       location.replace('/pos.html'); return null;
     }
@@ -102,7 +104,7 @@
       if (k===active) a.setAttribute('aria-current','page');
       if (primary.includes(k)) nav.append(a);
       else {
-        host.querySelector(['count','purchases','suppliers','prices'].includes(k)?'#supplyLinks':'#officeLinks').append(a);
+        host.querySelector(['combos','kardex','count','purchases','suppliers','prices'].includes(k)?'#supplyLinks':'#officeLinks').append(a);
         if(k===active){manage.classList.add('current');manage.querySelector('span').textContent=label}
       }
     }

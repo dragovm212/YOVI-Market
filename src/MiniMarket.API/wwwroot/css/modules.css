@@ -110,7 +110,17 @@ body.general-page main h1{font:700 clamp(25px,2.15vw,34px)/1.2 'Segoe UI',sans-s
 #app-header #moduleLinks a:is(:hover,[aria-current]){color:var(--bar-on);background:var(--bar-tint)}
 #app-header #alertBell{position:relative}
 #app-header #alertBell b{position:absolute;right:-1px;top:-2px;background:#bc462d;border:2px solid var(--bar-bg);color:white;min-width:19px;padding:2px 4px;font:700 10px/1.15 'Segoe UI';border-radius:15px}
-#app-header #storeAlerts{right:12px;width:min(366px,calc(100vw - 24px));padding:17px 18px 12px;overscroll-behavior:contain}
+#app-header #welcomeData{padding:4px 0 8px;border-bottom:1px solid var(--bar-line)}
+#app-header #welcomeData:empty{display:none}
+#app-header #welcomeData details{padding:0;background:none;border:0;box-shadow:none;margin:0}
+#app-header #welcomeData summary{font-size:14px;font-weight:600;cursor:pointer;padding:6px 0;color:var(--bar-on)}
+#app-header .welcome-last{margin:10px 0;padding:10px 12px;background:var(--bar-tint);border-radius:10px}
+#app-header .welcome-last small{display:block;font-size:12px;color:var(--bar-on);padding-bottom:3px}
+#app-header .welcome-holds{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 0}
+#app-header #seeWaiting,#app-header .welcome-holds a{font:600 14px 'Segoe UI',sans-serif;width:auto;height:auto;color:var(--bar-on);padding:4px 8px}
+#app-header .noticeActions{position:sticky;bottom:-12px;background:var(--bar-bg);padding-bottom:10px}
+#app-header .noticeTop{position:sticky;top:-17px;background:var(--bar-bg);padding:10px 0;z-index:1}
+#app-header #storeAlerts{right:12px;width:min(390px,calc(100vw - 24px));padding:17px 18px 12px;overscroll-behavior:contain}
 #app-header .noticeTop,#app-header .noticeActions{display:flex;justify-content:space-between;align-items:center;gap:9px}
 #app-header .noticeTop strong{font:700 19px 'Segoe UI',sans-serif;letter-spacing:-.02em}
 #app-header .noticeTop small,#app-header .noticeLeader small{display:block;font-size:12px;margin-top:2px}
@@ -144,3 +154,15 @@ body.general-page main h1{font:700 clamp(25px,2.15vw,34px)/1.2 'Segoe UI',sans-s
 .settings-page .settings-card :is(#autoReceipt,#dailyGemini,#onEntry){flex:none;width:17px;height:17px;margin:0;padding:0;accent-color:#008356}
 #app-header #openingTip{margin:8px 0;line-height:1.5}
 #app-header #alertBell{margin-right:6px}
+
+#networkPrimary, #networkRegister { margin-top: 16px; }
+#networkSettings .networkHeading, #networkSettings .stationRow {
+  display:flex; align-items:baseline; gap:6px 12px; flex-wrap:wrap;
+}
+#networkSettings .networkHeading { justify-content:space-between; margin-block:12px; }
+#stationList { margin-bottom:10px; }
+#networkSettings .stationRow { border-top:1px solid var(--rule); padding:14px 0; }
+#networkSettings .stationRow span { flex:1 1 60%; }
+#networkSettings :is(.stationRow span,small) { font-size:13px; color:var(--muted); line-height:1.5; }
+#networkSettings .stationRow button { font-size:13px; margin:0; }
+#networkSettings [hidden] { display:none; }

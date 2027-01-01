@@ -19,7 +19,7 @@ internal static class SalesHistory
         var byReceipt = term.StartsWith("V-",StringComparison.OrdinalIgnoreCase) &&
             int.TryParse(term[2..], NumberStyles.None, CultureInfo.InvariantCulture, out _);
         if (page < 1 || first.Year < 2000 || last < first || last.Year >= 9999 ||
-            term.Length > 120 || station?.Length > 24 || state is not ("all" or "valid" or "void") ||
+            term.Length > 120 || station?.Length > 24 || state is not ("all" or "valid" or "void" or "refund") ||
             payment is not ("all" or "cash" or "card" or "Yape" or "Plin" or "mixed" or "credit" or "wallet"))
             return Results.BadRequest(new { message="Revisa las fechas y los filtros del historial." });
         var start = first.ToDateTime(TimeOnly.MinValue).ToUniversalTime();
@@ -42,6 +42,7 @@ internal static class SalesHistory
                 (s.Cashier!=null && s.Cashier.ToLower().Contains(lower)) ||
                 (s.Customer!=null && s.Customer.ToLower().Contains(lower)) ||
                 s.Items.Any(i=>i.ProductName.ToLower().Contains(lower) ||
+                    (i.PresentationName!=null && i.PresentationName.ToLower().Contains(lower)) ||
                     (i.ProductCode!=null && i.ProductCode.ToLower().Contains(lower))));
         }
         sales=payment switch {
@@ -54,6 +55,7 @@ internal static class SalesHistory
             _=>sales
         };
         if(state=="valid") sales=sales.Where(s=>s.Cancellation==null);
+        if(state=="refund") sales=sales.Where(s=>db.SaleRefunds.Any(r=>r.SaleId==s.Id));
         if(state=="void") sales=sales.Where(s=>s.Cancellation!=null);
         var summary=await sales.GroupBy(s=>s.Cancellation!=null)
             .Select(g=>new { cancelled=g.Key, count=g.Count(), amount=g.Sum(s=>s.Total) }).ToListAsync(ct);
@@ -63,9 +65,10 @@ internal static class SalesHistory
         page=Math.Min(page,pages);
         var rows=await sales.OrderByDescending(s=>s.CreatedAtUtc).ThenByDescending(s=>s.Id)
             .Skip((page-1)*size).Take(size)
-            .Select(s=>new {s.Id,s.Number,s.CreatedAtUtc,s.Total,s.Cashier,s.PaymentMethod,s.WalletKind,
-                cancelled=s.Cancellation!=null, quantity=s.Items.Count,
-                firstItem=s.Items.OrderBy(i=>i.Id).Select(i=>i.ProductName).FirstOrDefault()}).ToListAsync(ct);
+            .Select(s=>new {s.Id,s.Number,s.CreatedAtUtc,s.Total,s.Cash,s.Cashier,s.PaymentMethod,s.WalletKind,
+                cancelled=s.Cancellation!=null, refunded=db.SaleRefunds.Any(r => r.SaleId == s.Id), quantity=s.Items.Count,
+                firstItem=s.Items.OrderBy(i=>i.Id).Select(i=>i.PresentationName==null ? i.ProductName :
+                    i.ProductName+" · "+i.PresentationName).FirstOrDefault()}).ToListAsync(ct);
         return Results.Ok(new {today,from=first,to=last,page,pages,total,valid=valid?.count??0,
             amount=valid?.amount??0m, cancelled=total-(valid?.count??0),rows});
     }

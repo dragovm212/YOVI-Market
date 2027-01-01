@@ -71,9 +71,10 @@ async function run(){
    assert.equal(automatic,0);await shot('opening');await p.click('#closeAlerts');
    await p.click('#changeKey'); await p.click('#cancelKey');
    const targets=await p.locator('#navigation a').evaluateAll(els=>els.map(e=>e.dataset.module));
-   assert.equal(targets.length,6);
+   assert.deepEqual(targets,['summary','pos','sales','register','index','inventory','assistant']);
    const extra=await p.locator('#moduleLinks a').evaluateAll(els=>els.map(e=>e.dataset.module));
-   assert.equal(extra.length,8);
+   assert.equal(extra.length,11);
+   assert.ok(extra.includes('combos'));
    for(const name of [...extra,...targets]){
      if(extra.includes(name)){await p.click('#manage');if(name==='count')await shot('menu')}
      await p.locator('#app-header a[data-module="'+name+'"]').click();
@@ -84,6 +85,7 @@ async function run(){
        await p.waitForSelector('#content h2');
        assert.equal(await p.locator('[data-view]').count(),0);
      }
+     if(name==='combos')await p.waitForSelector('#addPart');
      if(name==='suppliers')await p.waitForSelector('input[name=phone]');
      if(name==='sales'){await p.waitForSelector('#todayCount');await shot('sales')}
      if(name==='pos'){await p.waitForSelector('.tile');await shot('pos')}
@@ -155,6 +157,7 @@ async function run(){
    await p.click('#chargeButton');await p.waitForSelector('#retrySale:enabled');
    assert.equal(await p.isDisabled('#shiftButton'),true);
    await p.reload();await p.waitForSelector('#retrySale:enabled');
+   await p.waitForFunction(()=>document.querySelector('#retrySale').textContent==='Recuperar recibo');
    await p.evaluate(()=>{
      window.jobs=[];
      window.print=()=>{throw Error('Se abrió el selector de impresión')};
@@ -186,7 +189,7 @@ async function run(){
    await p.evaluate(()=>window.completePrint());
    await p.waitForFunction(()=>document.querySelector('#saleError').textContent.includes('Recibo enviado'));
    await p.waitForSelector('#shiftButton:enabled');
-   assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
+   assert.equal(ids.length,1,'El cobro confirmado se recupera sin repetir el POST');
    const history=await (await context.request.get('/api/sales/history')).json();
    assert.equal(history.valid,1);assert.equal(history.amount,6);
    const inventory=await (await context.request.get('/api/products')).json();

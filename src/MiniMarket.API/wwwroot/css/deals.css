@@ -1,0 +1,28 @@
+.deal-layout #basket table{min-width:0;table-layout:auto}
+.deal-layout #basket table td:first-child{overflow-wrap:anywhere}
+.deal-layout #basket table :is(td,th){min-width:0;padding:10px 8px}
+.deal-layout #basket table td:not(:first-child){white-space:nowrap}
+.deal-layout #basket table tr>:last-child{width:1%;text-align:right}
+.deal-layout #basket table tr>td:only-child{width:auto;text-align:center;white-space:normal}
+.deal-layout #basket button{min-height:34px;padding:6px 10px}
+@media(max-width:480px){.deal-layout #basket table :is(th,td){font-size:13px;padding:8px 3px}}
+.deal-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:20px}
+.deal-layout label,.deal-layout .deal-parts,.deal-layout .deal-price,.deal-layout article{margin-top:20px}
+.deal-layout .deal-parts{display:grid;grid-template-columns:minmax(0,1fr) 105px auto;align-items:end;gap:12px}
+.deal-layout .deal-parts label,.deal-price label{margin-top:0}
+.deal-price{display:grid;grid-template-columns:1fr 1fr;align-items:end;background:var(--mm-canvas);padding:16px;border-radius:12px;gap:10px;margin-bottom:20px}
+.deal-price strong{font-size:26px}
+.deal-layout article{border-top:1px solid var(--mm-line);padding-top:18px;overflow-wrap:anywhere}
+.deal-layout article b,.deal-layout article strong{font-size:18px}
+.deal-layout article .stock-row:last-of-type,.deal-layout .deal-empty{margin-top:16px}
+.deal-layout #saving{color:var(--bar-on);font-weight:600}
+.ledger-page .refund-modal{width:min(495px,92vw);max-height:88vh;overflow:auto;box-sizing:border-box;color:var(--mm-ink)}
+.refund-modal form{display:block;width:100%;padding:0;margin:0;background:none;box-shadow:none;border:0}
+.refund-modal .refund-result{border-radius:12px;background:var(--bar-tint);padding:16px;margin-top:14px}
+.refund-modal .refund-result strong{font-size:22px;color:var(--bar-on)}
+.refund-modal details{margin-top:14px;border-top:1px solid var(--mm-line)}
+.refund-modal details p{font-size:14px;overflow-wrap:anywhere}
+#salesRows .sub.refunded{color:var(--bar-on);font-weight:600;white-space:normal}
+#salesRows button[data-return]{margin:4px}
+@media(max-width:980px){.deal-layout{grid-template-columns:1fr;gap:0}}
+@media(max-width:540px){.deal-layout .deal-parts{grid-template-columns:minmax(0,1fr) 100px}.deal-layout .deal-parts button{grid-column:1/-1}}

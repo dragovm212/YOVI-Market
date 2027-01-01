@@ -219,3 +219,13 @@ button[data-action]>*{pointer-events:none}
 @media(max-height:740px) and (min-width:981px){.bottom{height:151px}.ticketHead{min-height:43px}.ticket{overflow-y:auto}.totals{height:58px}.device-indicators span[id]:not(#connectionIndicator){font-size:0}}
 @media(max-width:1180px){#cartCount{display:none}.device-indicators span[id]:not(#connectionIndicator){font-size:0}}
 @media(max-width:600px){.ticketHead{flex-wrap:wrap;padding-block:6px}.ticketHead h2{display:none}.ticketHead .buttons{margin:auto}}
+
+/* Enlace de la caja al iniciar */
+#offlinePanel { max-width: 390px; margin: auto; line-height: 1.5; }
+#offlinePanel p, #pair p, #signin #hint { color: var(--muted); font-size: 14px; line-height: 1.4; }
+#offlinePanel h2, #pair h2 { font-size: 23px; }
+#savedConnection { font-weight: 700; font-variant-numeric: tabular-nums; }
+#offlinePanel[hidden], #pair[hidden], #pair button[hidden] { display: none; }
+#pair label { font-size: 14px; font-weight: 600; }
+#pair input { color: var(--ink); font-weight: 400; }
+#pair button, #offlinePanel button { min-height: 42px; }

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>YOVI Market · Resumen del día</title>
+  <script src="/js/appearance.js"></script>
+  <link rel="stylesheet" href="/css/app-theme.css">
+  <link rel="stylesheet" href="/css/store.css">
+  <link rel="stylesheet" href="/css/modules.css">
+  <link rel="stylesheet" href="/css/finance.css">
+</head>
+<body class="general-page finance">
+<header id="app-header" class="marketBar"></header>
+<div class="layout"><main>
+  <div class="fin-top">
+    <div><h1>Resumen del día</h1><p id="period">Consultando la tienda…</p></div>
+    <div class="fin-actions"><a href="/reports.html" class="soft">Ver reportes</a><button id="reload" class="soft" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a9 9 0 1 0-3 8 M21 4v7h-7"/></svg>Actualizar</button></div>
+  </div>
+  <div id="notice" role="status"></div>
+  <section id="metrics" class="metrics" aria-label="Resultados de hoy"></section>
+  <div id="summaryBody" hidden>
+    <div class="fin-split">
+      <section class="fin-panel">
+        <div class="fin-row"><h2>Ganancia de hoy</h2><a href="/expenses.html">Ver gastos</a></div>
+        <div id="profitRows" class="ledger"></div>
+        <p id="costNote"></p>
+      </section>
+      <section class="fin-panel estimation">
+        <div class="fin-row"><h2>Estimación de los dueños</h2><button class="soft" id="changeRate">Editar %</button></div>
+        <p id="rateInfo"></p>
+        <div class="main-value" id="estimate"></div>
+        <p>Es una referencia sobre las ventas del día. Cambiar el porcentaje no modifica los precios, la ganancia neta ni el efectivo.</p>
+      </section>
+    </div>
+    <div class="fin-panel open-registers"><div class="fin-row"><h2>Cajas abiertas</h2><a href="/register.html">Ir a Caja →</a></div><div class="box-list" id="boxList"></div></div>
+    <div class="follow-up" id="attention"></div>
+  </div>
+</main></div>
+<dialog id="editor" aria-labelledby="editTitle">
+  <form id="editForm">
+    <div class="fin-row"><h2 id="editTitle"></h2><button class="soft" id="cancel" type="button" aria-label="Cerrar">✕</button></div>
+    <p id="editInfo"></p>
+    <label><span id="valueLabel"></span><input id="value" inputmode="decimal" type="number" required min="0" step=".01" max="999999999"></label>
+    <label id="reasonRow" hidden>Motivo<input id="reason" maxlength="160" autocomplete="off" placeholder="Escribe el motivo del movimiento"></label>
+    <div id="preview" aria-live="polite"></div>
+    <div id="editError" role="alert"></div>
+    <button id="commit" class="positive" type="submit">Guardar</button>
+  </form>
+</dialog>
+<script src="/js/touch-shell.js"></script><script src="/js/app-shell.js"></script>
+<script src="/js/finance.js"></script><script src="/js/summary.js"></script>
+</body></html>

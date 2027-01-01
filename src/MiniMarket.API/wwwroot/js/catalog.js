@@ -1,5 +1,40 @@
 const unit = document.querySelector('#unit');
+const variantRows = document.querySelector('#variantRows');
+function addPresentationRow(value = {}) {
+  const row = document.createElement('div');
+  row.className = 'variant-row';
+  if (value.id) row.dataset.id = value.id;
+  row.innerHTML = '<label>Nombre<input required data-v="name" maxlength="40" placeholder="Helada o Pack x6"></label>' +
+    '<label>Unidades<input required data-v="units" type="number" min="1" max="99999" step="1"></label>' +
+    '<label>Precio (S/)<input required data-v="price" type="number" min="0.01" max="9999999.99" step="0.01" placeholder="0.00"></label>' +
+    '<label>Código opcional<input data-v="code" maxlength="80" placeholder="Mismo código"></label>' +
+    '<button type="button" class="small danger">Quitar</button>';
+  for (const input of row.querySelectorAll('input')) {
+    input.value = value[input.dataset.v] ?? (input.dataset.v === 'units' ? 1 : '');
+    input.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+  }
+  row.querySelector('button').onclick = () => {
+    if (!value.id || confirm('¿Quitar esta presentación al guardar? Se conservarán las ventas anteriores.')) row.remove();
+  };
+  variantRows.append(row);
+  return row;
+}
+document.querySelector('#addPresentation').onclick = () => addPresentationRow().querySelector('input').focus();
+function resetPresentations(variants) {
+  variantRows.replaceChildren();
+  variants.forEach(addPresentationRow);
+}
+function readPresentations() {
+  if (unit.value === 'kg') return [];
+  return Array.from(variantRows.children, row => {
+    const [name, units, price, code] = row.querySelectorAll('input');
+    return { id: Number(row.dataset.id) || null, name: name.value.trim(), units: Number(units.value),
+      price: Number(price.value), code: code.value.trim() || null };
+  });
+}
 unit.onchange = () => {
+  document.querySelector('#presentationEditor').hidden = unit.value === 'kg';
+  for (const input of variantRows.querySelectorAll('input')) input.disabled = unit.value === 'kg';
   const step = unit.value === 'kg' ? '0.001' : '1';
   document.querySelector('#stock').step = step;
   document.querySelector('#minimumStock').step = step;
@@ -27,7 +62,7 @@ document.querySelector('#makeCode').onclick = () => {
     const digits = crypto.getRandomValues(new Uint8Array(10));
     const prefix = '20' + Array.from(digits, n => n % 10).join('');
     code = prefix + checkDigit(prefix);
-  } while (products.some(p => p.code === code));
+  } while (products.some(p => p.code === code || p.presentations?.some(v => v.code === code)));
   document.querySelector('#code').value = code;
 };
 

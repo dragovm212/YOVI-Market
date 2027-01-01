@@ -1,0 +1,30 @@
+#holdPicker { width:min(520px,94vw); padding:22px; }
+#holdPicker header, #holdList .held-info, #holdList footer {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+#holdTitle { margin:0; font-size:21px; }
+#holdHelp, #holdStatus { color:var(--mm-muted); line-height:1.45; font-size:14px; }
+#holdHelp { margin:10px 0 16px; }
+#holdStatus:not(:empty) { padding:15px 0; }
+#holdList { display:grid; gap:12px; max-height:56vh; overflow-y:auto; padding-right:4px; }
+#holdList article { border:1px solid var(--mm-line); border-radius:13px; padding:15px; min-width:0; }
+#holdList time { font-size:14px; color:var(--mm-muted); }
+#holdList strong { font-size:20px; }
+#holdList p { color:var(--mm-ink); font-size:16px; line-height:1.45; margin:8px 0; overflow-wrap:anywhere; }
+#holdList small { display:block; }
+#holdList .held-changed { font-weight:700; color:var(--mm-ink); }
+#holdList footer { margin-top:12px; }
+#holdList button { font-size:15px; min-height:42px; padding:9px 18px; }
+#holdList button.primary { background:#007553; }
+#holdList button:focus-visible { outline:2px solid var(--bar-on); outline-offset:3px; }
+#holdList .discard-hold { border-color:transparent; padding-inline:5px; color:var(--mm-muted); }
+.ticketHead .buttons { white-space:nowrap; }
+.ticketHead #hold:enabled { color:var(--bar-on); border-color:var(--bar-line); background:var(--bar-tint); }
+@media (min-width:981px) and (max-width:1300px) {
+  #pos .ticketHead #cartCount { display:none; }
+  #pos .ticketHead .plain { font-size:12px; padding:0 6px; }
+}
+@media(max-width:420px) {
+  #pos .ticketHead .plain { padding-inline:4px; font-size:12px; }
+  #pos .ticketHead .buttons { gap:3px; }
+}

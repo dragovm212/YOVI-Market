@@ -35,7 +35,7 @@ public static partial class Insights
                        where sale.Cancellation == null && sale.CreatedAtUtc >= start && sale.CreatedAtUtc < end
                        group item by new { product.Id, product.Name, product.ByWeight } into g
                        select new { g.Key.Name, g.Key.ByWeight, Tickets = g.Select(i => i.SaleId).Distinct().Count(),
-                           Quantity = g.Sum(i => i.Quantity) };
+                           Quantity = g.Sum(i => i.Quantity * i.UnitsPerPresentation) };
             var row = await data.OrderByDescending(p => p.Tickets).ThenBy(p => p.Name).FirstOrDefaultAsync(ct);
             return row == null ? null : new FastProduct(row.Name, row.ByWeight, row.Tickets, row.Quantity, period);
         }
@@ -47,8 +47,49 @@ public static partial class Insights
         return new RegisterBrief(today, utc, warnings, fast);
     }
 
-    private static async Task<IResult> Alerts(MiniMarketDbContext db, CancellationToken ct)
-        => Results.Ok(await ReadAlerts(db, ct));
+    // Heavy rotation queries run only with the panel open, never on the background bell refresh.
+    private static async Task<IResult> Alerts(MiniMarketDbContext db, HttpContext ctx, CancellationToken ct, bool welcome = false)
+    {
+        var brief = await ReadAlerts(db, ct);
+        if (!welcome) return Results.Ok(brief);
+        var station = StoreAccess.Station(ctx);
+        var user = StoreAccess.Cashier(ctx);
+        var waiting = await db.HeldSales.CountAsync(h => !h.Closed && h.Station == station && h.Cashier == user, ct);
+        var day = brief.Date.ToDateTime(TimeOnly.MinValue);
+        var midnight = day.ToUniversalTime();
+        var since = day.AddDays(-27).ToUniversalTime();
+        var valid = db.Sales.AsNoTracking().Where(s => s.Cancellation == null);
+        var recent = from i in db.SaleItems.AsNoTracking()
+                     join s in valid on i.SaleId equals s.Id
+                     where s.CreatedAtUtc >= since && s.CreatedAtUtc <= brief.UpdatedAt
+                     select new { i.ProductId, i.SaleId, i.UnitsPerPresentation, i.Quantity };
+        var ranked = from i in recent
+                     join p in db.Products on i.ProductId equals p.Id
+                     where p.IsActive
+                     group i by new { p.Id, p.Name, p.ByWeight } into g
+                     select new { g.Key.Name, g.Key.ByWeight, Tickets = g.Select(i => i.SaleId).Distinct().Count(),
+                         Quantity = g.Sum(i => i.Quantity * i.UnitsPerPresentation) };
+        var top = await ranked.OrderByDescending(p => p.Tickets).ThenBy(p => p.Name).Take(5).ToListAsync(ct);
+        var slow = db.Products.AsNoTracking().Where(p => p.IsActive && p.Stock > 0
+            && !recent.Select(i => i.ProductId).Contains(p.Id));
+        var slowCount = await slow.CountAsync(ct);
+        var idle = await slow.OrderBy(p => p.Name).Take(12).Select(p => new { p.Name,p.Stock,p.ByWeight }).ToListAsync(ct);
+        var last = await valid.Where(s => s.CreatedAtUtc < midnight)
+            .OrderByDescending(s => s.CreatedAtUtc).Select(s => (DateTime?)s.CreatedAtUtc).FirstOrDefaultAsync(ct);
+        DateOnly? previous = last.HasValue ? DateOnly.FromDateTime(last.Value.ToLocalTime()) : null;
+        int tickets = 0;
+        decimal? amount = null;
+        if (previous.HasValue)
+        {
+            var start = previous.Value.ToDateTime(TimeOnly.MinValue).ToUniversalTime();
+            var end = previous.Value.AddDays(1).ToDateTime(TimeOnly.MinValue).ToUniversalTime();
+            var prior = valid.Where(s => s.CreatedAtUtc >= start && s.CreatedAtUtc < end);
+            tickets = await prior.CountAsync(ct);
+            if (StoreAccess.IsOwner(ctx)) amount = (await prior.Select(s => s.Total).ToListAsync(ct)).Sum();
+        }
+        return Results.Ok(new { brief.Date, brief.UpdatedAt, brief.Items, brief.Fast,
+            welcome = new { waiting, previous, tickets, amount, top, idle, slowCount } });
+    }
 
     private static async Task<IResult> AlertAdvice(AlertRequest request, MiniMarketDbContext db, GeminiClient gemini, CancellationToken ct)
     {
